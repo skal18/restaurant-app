@@ -17,9 +17,11 @@ const sceneFilter = byId('scene-filter');
 const statusFilter = byId('status-filter');
 const budgetType = byId('budget-type');
 const budgetLimit = byId('budget-limit');
+const actualCostLimit = byId('actual-cost-limit');
 const sort = byId('sort');
 const sceneInputs = [...form.querySelectorAll('[name="scenes"]')];
 const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' });
+const visitPeriodLabels = { lunch: 'ランチ', dinner: 'ディナー', other: 'その他' };
 const date = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium' });
 const store = window.restaurantStore;
 const storageError = byId('storage-error');
@@ -95,8 +97,10 @@ function cardFor(restaurant) {
 
   const overview = facts([
     ['駅から', restaurant.walk == null ? null : '徒歩' + restaurant.walk + '分'],
-    ['ランチ', restaurant.lunch == null ? null : yen.format(restaurant.lunch)],
-    ['ディナー', restaurant.dinner == null ? null : yen.format(restaurant.dinner)],
+    ['ランチ予算', restaurant.lunch == null ? null : yen.format(restaurant.lunch)],
+    ['ディナー予算', restaurant.dinner == null ? null : yen.format(restaurant.dinner)],
+    ['実際の金額（1人）', restaurant.actualCost == null ? null : yen.format(restaurant.actualCost)],
+    ['利用時間帯', visitPeriodLabels[restaurant.visitPeriod]],
   ]);
   if (overview.childElementCount) card.append(overview);
 
@@ -152,6 +156,7 @@ function normalizeName(text) {
 function render() {
   const name = normalizeName(search.value);
   const limit = budgetLimit.validity.valid ? budgetLimit.valueAsNumber : NaN;
+  const actualLimit = actualCostLimit.validity.valid ? actualCostLimit.valueAsNumber : NaN;
   const shown = restaurants.filter((restaurant) => {
     const price = restaurant[budgetType.value];
     return normalizeName(restaurant.name).includes(name)
@@ -159,7 +164,8 @@ function render() {
       && (!genreFilter.value || restaurant.genre === genreFilter.value)
       && (!sceneFilter.value || restaurant.scenes?.includes(sceneFilter.value))
       && (!statusFilter.value || (restaurant.status ?? 'wishlist') === statusFilter.value)
-      && (Number.isNaN(limit) || (price != null && price <= limit));
+      && (Number.isNaN(limit) || (price != null && price <= limit))
+      && (Number.isNaN(actualLimit) || (restaurant.actualCost != null && restaurant.actualCost <= actualLimit));
   });
 
   const newestFirst = (a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0);
@@ -169,6 +175,8 @@ function render() {
     rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1) || newestFirst(a, b),
     lunch: (a, b) => (a.lunch ?? Infinity) - (b.lunch ?? Infinity) || newestFirst(a, b),
     dinner: (a, b) => (a.dinner ?? Infinity) - (b.dinner ?? Infinity) || newestFirst(a, b),
+    'actual-low': (a, b) => (a.actualCost ?? Infinity) - (b.actualCost ?? Infinity) || newestFirst(a, b),
+    'actual-high': (a, b) => (b.actualCost ?? -Infinity) - (a.actualCost ?? -Infinity) || newestFirst(a, b),
   };
   shown.sort(order[sort.value]);
   list.replaceChildren(...shown.map(cardFor));
@@ -202,6 +210,12 @@ function openEditor(restaurant = null) {
   editing = restaurant;
   form.reset();
   clearFormError();
+  const importPanel = byId('restaurant-import');
+  importPanel.hidden = Boolean(restaurant);
+  importPanel.open = false;
+  byId('import-message').textContent = '';
+  byId('import-message').classList.remove('error');
+  byId('manual-import-prompt').hidden = true;
   byId('editor-title').textContent = restaurant ? 'お店を編集' : 'お店を追加';
   saveButton.textContent = restaurant ? '保存' : '登録';
   if (restaurant) {
@@ -276,7 +290,7 @@ form.addEventListener('submit', async (event) => {
     showFieldError(form.elements.tabelogUrl, 'http:// または https:// で始まるURLを入力してください。');
     return;
   }
-  for (const field of ['rating', 'tabelogRating', 'walk', 'lunch', 'dinner', 'noise']) {
+  for (const field of ['rating', 'tabelogRating', 'walk', 'lunch', 'dinner', 'noise', 'actualCost']) {
     restaurant[field] = restaurant[field] === '' ? null : Number(restaurant[field]);
   }
   restaurant.scenes = data.getAll('scenes');
@@ -349,7 +363,7 @@ for (const dialog of [editor, deleteDialog]) {
     if (saving) event.preventDefault();
   });
 }
-for (const filter of [search, budgetLimit]) filter.addEventListener('input', render);
+for (const filter of [search, budgetLimit, actualCostLimit]) filter.addEventListener('input', render);
 for (const filter of [areaFilter, genreFilter, sceneFilter, statusFilter, budgetType, sort]) {
   filter.addEventListener('change', render);
 }

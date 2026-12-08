@@ -12,7 +12,7 @@ window.restaurantStore = (() => {
   }
 
   function fromRow(row) {
-    const { created_at, updated_at, tabelog_rating, tabelog_url, ...restaurant } = row;
+    const { created_at, updated_at, tabelog_rating, tabelog_url, actual_cost, visit_period, ...restaurant } = row;
     return {
       ...restaurant,
       createdAt: Date.parse(created_at),
@@ -20,12 +20,18 @@ window.restaurantStore = (() => {
       rating: row.rating == null ? null : Number(row.rating),
       tabelogRating: tabelog_rating == null ? null : Number(tabelog_rating),
       tabelogUrl: tabelog_url,
+      actualCost: actual_cost == null ? null : Number(actual_cost),
+      visitPeriod: visit_period ?? null,
     };
   }
 
-  function toRow(restaurant) {
-    const { tabelogRating, tabelogUrl, ...fields } = restaurant;
-    return { ...fields, tabelog_rating: tabelogRating, tabelog_url: tabelogUrl || null };
+  function toRow(restaurant, previous) {
+    const { tabelogRating, tabelogUrl, actualCost, visitPeriod, ...fields } = restaurant;
+    const row = { ...fields, tabelog_rating: tabelogRating, tabelog_url: tabelogUrl || null };
+    // Omit unused visit fields so existing saves also work before the migration.
+    if (actualCost != null || previous?.actualCost != null) row.actual_cost = actualCost;
+    if (visitPeriod || previous?.visitPeriod) row.visit_period = visitPeriod || null;
+    return row;
   }
 
   // Require one returned row. An RLS-filtered update or delete can return zero rows.
@@ -64,7 +70,7 @@ window.restaurantStore = (() => {
 
     async update(previous, restaurant) {
       const supabase = await client();
-      const request = supabase.from('restaurants').update(toRow(restaurant))
+      const request = supabase.from('restaurants').update(toRow(restaurant, previous))
         .eq('id', previous.id).eq('updated_at', previous.updatedAt).select();
       return fromRow(await changedRow(request));
     },
