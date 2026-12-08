@@ -22,7 +22,7 @@ window.restaurantStore = (() => {
   }
 
   function fromRow(row) {
-    const { created_at, updated_at, tabelog_rating, tabelog_url, actual_cost, visit_period, genre_detail, muse_details, ...restaurant } = row;
+    const { created_at, updated_at, tabelog_rating, tabelog_url, actual_cost, visit_period, genre_detail, muse_details, needs_enrichment, ...restaurant } = row;
     return {
       ...restaurant,
       createdAt: Date.parse(created_at),
@@ -34,6 +34,7 @@ window.restaurantStore = (() => {
       visitPeriod: visit_period ?? null,
       genreDetail: genre_detail ?? null,
       museDetails: muse_details ?? null,
+      needsEnrichment: needs_enrichment,
     };
   }
 
@@ -67,6 +68,16 @@ window.restaurantStore = (() => {
 
   return {
     changedFields,
+
+    async createDraft(url) {
+      const supabase = await client();
+      return fromRow(await result(supabase.rpc('create_restaurant_draft', { p_url: url }).single()));
+    },
+
+    async enrich(id, url, fields) {
+      const supabase = await client();
+      return await result(supabase.rpc('enrich_restaurant', { p_id: id, p_url: url, p_fields: fields }));
+    },
 
     async canEdit() {
       const supabase = await client();

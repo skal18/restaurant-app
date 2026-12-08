@@ -11,7 +11,7 @@
     <script src="restaurant-photos.js" defer></script>
     <script src="app.js" defer></script>
     <script src="restaurant-import.js" defer></script>
-    <script src="muse-import.js" defer></script>
+    <script src="restaurant-enrichment.js" defer></script>
     <script src="auth.js" defer></script>
   </head>
   <body>
@@ -33,7 +33,7 @@
           <p>訪れたお店と、次に行きたいお店を記録する。</p>
           <div class="intro-actions actions">
             <button type="button" id="add-restaurant" class="primary" aria-haspopup="dialog" hidden><span aria-hidden="true">＋</span> お店を追加</button>
-            <button type="button" id="muse-import-button" class="secondary" aria-haspopup="dialog" hidden>Museから一括登録</button>
+            <button type="button" id="enrichment-button" class="secondary" aria-haspopup="dialog" hidden>URLで仮登録・補完</button>
           </div>
         </div>
       </section>
@@ -74,13 +74,17 @@
       <section class="collection" aria-labelledby="collection-title">
         <div class="collection-header">
           <h2 id="collection-title">お店リスト <span id="result-count" aria-live="polite"></span></h2>
-          <label class="status-filter">訪問状況
-            <select id="status-filter">
-              <option value="">すべて</option>
-              <option value="visited">訪問済み</option>
-              <option value="wishlist">行きたい</option>
-            </select>
-          </label>
+          <div class="actions">
+            <span id="enrichment-count" class="enrichment-count" aria-live="polite"></span>
+            <label class="enrichment-filter" id="enrichment-filter-label" hidden><input type="checkbox" id="enrichment-filter">未補完のみ</label>
+            <label class="status-filter">訪問状況
+              <select id="status-filter">
+                <option value="">すべて</option>
+                <option value="visited">訪問済み</option>
+                <option value="wishlist">行きたい</option>
+              </select>
+            </label>
+          </div>
         </div>
         <p id="storage-error" class="error" role="alert"></p>
         <p id="permission-error" class="error" role="alert"></p>
@@ -140,7 +144,7 @@
             </div>
           </details>
           <div class="form-grid">
-            <label>店名 <span class="required">必須</span>
+            <label>店名 <span id="restaurant-name-required" class="required">必須</span>
               <input id="restaurant-name" name="name" type="text" required autofocus>
             </label>
             <label>訪問状況
@@ -220,7 +224,9 @@
     <dialog id="restaurant-details" class="restaurant-details" aria-labelledby="restaurant-details-title">
       <form method="dialog">
         <div class="dialog-heading detail-heading">
-          <h2 id="restaurant-details-title"></h2>
+          <div id="restaurant-details-title-row" class="restaurant-title-row">
+            <h2 id="restaurant-details-title"></h2>
+          </div>
           <button type="submit" class="secondary" autofocus>閉じる</button>
         </div>
         <div id="restaurant-details-body" class="dialog-body"></div>
@@ -238,30 +244,42 @@
       </form>
     </dialog>
 
-    <dialog id="muse-import-dialog" aria-labelledby="muse-import-title">
-      <form id="muse-import-form" novalidate>
-        <div class="dialog-heading"><h2 id="muse-import-title">Museから一括登録</h2></div>
-        <div class="dialog-body">
-          <label>Museの店舗一覧JSON
-            <textarea id="muse-json" rows="5" spellcheck="false" autofocus></textarea>
-          </label>
-          <button type="button" id="muse-preview-button" class="secondary">プレビューを作成</button>
-          <p id="muse-error" class="error" role="alert"></p>
-          <section id="muse-preview" aria-label="登録前のプレビュー" hidden>
-            <p>店舗名を開いて内容を修正できます。登録する店舗にチェックを付けてください。すべて訪問済みとして登録します。</p>
-            <p>登録した内容は、メモやMuseの追加情報を含め、未ログインでも閲覧できます。公開したくない情報は該当欄から削除するか、その店舗のチェックを外してください。</p>
-            <div id="muse-drafts"></div>
-            <label class="muse-check"><input type="checkbox" id="muse-confirm">公開する内容を確認しました</label>
-          </section>
-        </div>
-        <div class="dialog-footer">
-          <p id="muse-results" role="status"></p>
+    <dialog id="enrichment-dialog" aria-labelledby="enrichment-title">
+      <div class="dialog-heading detail-heading">
+        <h2 id="enrichment-title">URLで仮登録・補完</h2>
+        <button type="button" id="enrichment-close" class="secondary">閉じる</button>
+      </div>
+      <div class="dialog-body enrichment-body">
+        <p id="enrichment-setup" class="error" role="status" hidden>SupabaseのSQL Editorで add_restaurant_enrichment.sql を実行したあと、一覧を再読み込みしてください。</p>
+        <form id="draft-form" novalidate>
+          <h3>URLで仮登録</h3>
+          <label>食べログの店舗URL<input type="url" id="draft-url" maxlength="2048" placeholder="https://tabelog.com/..." required autofocus></label>
+          <div class="actions"><button type="submit" class="primary">仮登録する</button></div>
+          <p id="draft-message" role="status"></p>
+        </form>
+        <section aria-labelledby="enrichment-export-title">
+          <h3 id="enrichment-export-title">未補完店舗のJSONを書き出す</h3>
+          <p>店名・エリア・ジャンルのいずれかが空欄で、食べログの店舗URLがあるお店を出力します。</p>
+          <label>未補完店舗のIDとURL<textarea id="enrichment-export" rows="5" readonly></textarea></label>
           <div class="actions">
-            <button type="button" id="muse-cancel" class="secondary">閉じる</button>
-            <button type="submit" id="muse-register" class="primary" disabled>選択した店舗を一括登録</button>
+            <button type="button" id="enrichment-copy" class="secondary">JSONをコピー</button>
+            <button type="button" id="enrichment-download" class="secondary">JSONを保存</button>
           </div>
-        </div>
-      </form>
+          <p id="enrichment-copy-message" role="status"></p>
+        </section>
+        <form id="enrichment-import-form" novalidate>
+          <h3>補完情報を一括反映</h3>
+          <p>書き出した各店舗の <code>id</code> と <code>tabelog_url</code> を残し、確認できた項目を追加してください。空欄だけを補完します。</p>
+          <details>
+            <summary>反映できるJSON項目</summary>
+            <p><code>name</code>（店名）、<code>area</code>（エリア）、<code>genre</code>（ジャンル）、<code>genre_detail</code>（ジャンル詳細）、<code>station</code>（最寄り駅）、<code>walk</code>（徒歩・分）、<code>hours</code>（営業時間）、<code>holiday</code>（定休日）、<code>address</code>（住所）、<code>tabelog_rating</code>（食べログ評価）、<code>lunch</code>・<code>dinner</code>（予算・円）</p>
+          </details>
+          <label>補完情報のJSON<textarea id="enrichment-json" rows="6" spellcheck="false" placeholder='[{"id":"…","tabelog_url":"https://tabelog.com/…","name":"店名"}]'></textarea></label>
+          <div class="actions"><button type="submit" class="primary">空欄を一括補完</button></div>
+          <p id="enrichment-result" role="status"></p>
+          <ul id="enrichment-errors" class="error"></ul>
+        </form>
+      </div>
     </dialog>
 
     <dialog id="delete-dialog" class="compact-dialog" aria-labelledby="delete-title" aria-describedby="delete-message">

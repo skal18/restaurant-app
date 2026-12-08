@@ -1,6 +1,6 @@
 const byId = (id) => document.getElementById(id);
 const addButton = byId('add-restaurant');
-const museButton = byId('muse-import-button');
+const enrichmentButton = byId('enrichment-button');
 const editor = byId('editor');
 const form = byId('restaurant-form');
 const nameInput = byId('restaurant-name');
@@ -16,6 +16,7 @@ const areaFilter = byId('area-filter');
 const genreFilter = byId('genre-filter');
 const sceneFilter = byId('scene-filter');
 const statusFilter = byId('status-filter');
+const enrichmentFilter = byId('enrichment-filter');
 const budgetType = byId('budget-type');
 const budgetLimit = byId('budget-limit');
 const actualCostLimit = byId('actual-cost-limit');
@@ -55,6 +56,7 @@ function saveErrorMessage(failure) {
   if (code === 'RESTAURANT_NOT_CHANGED' || code === '42501') {
     return '店舗を変更できませんでした。編集権限を確認し、一覧を再読み込みしてからもう一度お試しください。';
   }
+  if (code === '23505') return '同じ食べログの店舗URLがすでに登録されています。';
   if (code === '22P02' || code === '23514') {
     return '入力内容がSupabaseの項目の形式や範囲に合いません。変更した項目を確認してください。';
   }
@@ -97,6 +99,20 @@ function safeUrl(value) {
   return null;
 }
 
+function tabelogShopKey(value) {
+  return typeof value === 'string'
+    ? value.trim().match(/^https?:\/\/(?:(?:www|s)\.)?tabelog\.com\/(?:[a-z]{2}\/)?[a-z]+\/a[0-9]+\/a[0-9]+\/([0-9]+)(?:[/?#]|$)/i)?.[1]
+    : undefined;
+}
+
+function restaurantTitle(restaurant) {
+  return restaurant.name || '店名未設定';
+}
+
+function needsEnrichment(restaurant) {
+  return [restaurant.name, restaurant.area, restaurant.genre].some((value) => !value?.trim());
+}
+
 function restaurantFacts(restaurant) {
   return [
     ['駅から', restaurant.walk == null ? null : '徒歩' + restaurant.walk + '分'],
@@ -118,21 +134,32 @@ function restaurantLocation(restaurant) {
   return [restaurant.area, restaurant.station].filter(Boolean).join('  ·  ');
 }
 
+function addPersonalRating(titleRow, rating) {
+  if (rating == null) return;
+  const score = rating.toFixed(1);
+  const display = element('span', undefined, 'personal-rating');
+  display.setAttribute('role', 'img');
+  display.setAttribute('aria-label', '自分の評価 ' + score + ' 点');
+  display.append(element('span', '★', 'rating-star'), element('span', score));
+  titleRow.append(display);
+}
+
 function openRestaurantDetails(restaurant) {
-  byId('restaurant-details-title').textContent = restaurant.name;
+  byId('restaurant-details-title').textContent = restaurantTitle(restaurant);
+  const titleRow = byId('restaurant-details-title-row');
+  titleRow.querySelector('.personal-rating')?.remove();
+  addPersonalRating(titleRow, restaurant.rating);
   const body = byId('restaurant-details-body');
   body.replaceChildren();
   photos.addGallery(body, restaurant);
 
   const intro = element('div', undefined, 'detail-summary');
+  if (needsEnrichment(restaurant)) intro.append(element('span', '未補完', 'tag incomplete-tag'));
   const location = restaurantLocation(restaurant);
   if (location) intro.append(element('p', location, 'card-meta'));
   const tags = restaurantTags(restaurant);
   if (tags.childElementCount) intro.append(tags);
-  const ratings = element('div', undefined, 'ratings');
-  if (restaurant.rating != null) ratings.append(element('span', '自分の評価 ' + restaurant.rating.toFixed(1), 'personal-rating'));
-  if (restaurant.tabelogRating != null) ratings.append(element('span', '食べログ ' + restaurant.tabelogRating.toFixed(2), 'tabelog-rating'));
-  if (ratings.childElementCount) intro.append(ratings);
+  if (restaurant.tabelogRating != null) intro.append(element('span', '食べログ ' + restaurant.tabelogRating.toFixed(2), 'tabelog-rating'));
   if (intro.childElementCount) body.append(intro);
 
   const details = facts([
@@ -142,10 +169,10 @@ function openRestaurantDetails(restaurant) {
     ['営業時間', restaurant.hours],
     ['定休日', restaurant.holiday],
     ['住所', restaurant.address],
-    ['Museの元の予算', formatMuseDetail(restaurant.museDetails?.budget)],
-    ['Museのおすすめ', formatMuseDetail(restaurant.museDetails?.recommended)],
-    ['Museの再訪', formatMuseDetail(restaurant.museDetails?.revisit)],
-    ['Museの訪問日', formatMuseDetail(restaurant.museDetails?.visitDate)],
+    ['元の予算', formatImportedDetail(restaurant.museDetails?.budget)],
+    ['おすすめ料理', formatImportedDetail(restaurant.museDetails?.recommended)],
+    ['再訪', formatImportedDetail(restaurant.museDetails?.revisit)],
+    ['訪問日', formatImportedDetail(restaurant.museDetails?.visitDate)],
   ]);
   if (details.childElementCount) body.append(details);
   if (restaurant.notes) {
@@ -172,23 +199,25 @@ function cardFor(restaurant) {
   const cover = element('button', undefined, 'card-cover');
   const visited = restaurant.status === 'visited';
   const status = visited ? '訪問済み' : '行きたい';
-  const rating = restaurant.rating == null ? '' : '、自分の評価 ' + restaurant.rating.toFixed(1);
+  const title = restaurantTitle(restaurant);
+  const incomplete = needsEnrichment(restaurant);
   cover.type = 'button';
-  cover.setAttribute('aria-label', restaurant.name + 'の店舗詳細、' + status + rating);
+  cover.setAttribute('aria-label', title + 'の店舗詳細、' + status + (incomplete ? '、未補完' : ''));
   cover.setAttribute('aria-haspopup', 'dialog');
   cover.addEventListener('click', showDetails);
   photos.addCover(cover, restaurant);
-  cover.append(element('span', status, visited ? 'badge visited' : 'badge'));
-  if (restaurant.rating != null) {
-    const score = element('span', undefined, 'card-score');
-    score.append(element('span', '自分の評価'), element('strong', restaurant.rating.toFixed(1)));
-    cover.append(score);
-  }
+  const badges = element('span', undefined, 'card-flags');
+  badges.append(element('span', status, visited ? 'badge visited' : 'badge'));
+  if (incomplete) badges.append(element('span', '未補完', 'badge incomplete-tag'));
+  cover.append(badges);
   card.append(cover);
 
   const content = element('div', undefined, 'card-content');
   const header = element('header');
-  header.append(element('h3', restaurant.name));
+  const titleRow = element('div', undefined, 'restaurant-title-row');
+  titleRow.append(element('h3', title));
+  addPersonalRating(titleRow, restaurant.rating);
+  header.append(titleRow);
   const location = restaurantLocation(restaurant);
   if (location) header.append(element('p', location, 'card-meta'));
   content.append(header);
@@ -212,8 +241,8 @@ function cardFor(restaurant) {
     const actions = element('div', undefined, 'actions');
     const editButton = element('button', '編集', 'secondary');
     const removeButton = element('button', '削除', 'delete-action');
-    editButton.setAttribute('aria-label', restaurant.name + 'を編集');
-    removeButton.setAttribute('aria-label', restaurant.name + 'を削除');
+    editButton.setAttribute('aria-label', title + 'を編集');
+    removeButton.setAttribute('aria-label', title + 'を削除');
     editButton.addEventListener('click', () => openEditor(restaurant));
     removeButton.addEventListener('click', () => openDeleteDialog(restaurant));
     actions.append(editButton, removeButton);
@@ -224,14 +253,14 @@ function cardFor(restaurant) {
   return row;
 }
 
-function formatMuseDetail(value) {
+function formatImportedDetail(value) {
   if (value == null) return null;
   if (typeof value === 'string' || typeof value === 'number') return String(value);
   return JSON.stringify(value);
 }
 
 function normalizeName(text) {
-  return text.trim().normalize('NFKC').toLocaleLowerCase('ja');
+  return (text ?? '').trim().normalize('NFKC').toLocaleLowerCase('ja');
 }
 
 function render() {
@@ -239,12 +268,15 @@ function render() {
   const limit = budgetLimit.validity.valid ? budgetLimit.valueAsNumber : NaN;
   const actualLimit = actualCostLimit.validity.valid ? actualCostLimit.valueAsNumber : NaN;
   const shown = restaurants.filter((restaurant) => {
+    const incomplete = needsEnrichment(restaurant);
     const price = restaurant[budgetType.value];
-    return normalizeName(restaurant.name).includes(name)
+    return (normalizeName(restaurantTitle(restaurant)).includes(name)
+      || (incomplete && normalizeName(restaurant.tabelogUrl).includes(name)))
       && (!areaFilter.value || restaurant.area === areaFilter.value)
       && (!genreFilter.value || restaurant.genre === genreFilter.value)
       && (!sceneFilter.value || restaurant.scenes?.includes(sceneFilter.value))
       && (!statusFilter.value || (restaurant.status ?? 'wishlist') === statusFilter.value)
+      && (!enrichmentFilter.checked || incomplete)
       && (Number.isNaN(limit) || (price != null && price <= limit))
       && (Number.isNaN(actualLimit) || (restaurant.actualCost != null && restaurant.actualCost <= actualLimit));
   });
@@ -262,6 +294,8 @@ function render() {
   shown.sort(order[sort.value]);
   list.replaceChildren(...shown.map(cardFor));
   byId('result-count').textContent = loaded ? shown.length + '件' : '';
+  byId('enrichment-count').textContent = loaded ? '未補完 ' + restaurants.filter(needsEnrichment).length + '件' : '';
+  byId('enrichment-filter-label').hidden = !loaded;
   byId('empty-state').hidden = !loaded || shown.length !== 0;
   byId('empty-title').textContent = restaurants.length ? '条件に合うお店がありません' : '登録したお店はまだありません';
   let emptyDescription = canEdit ? '「お店を追加」から店名を登録できます。' : 'ここに登録されたお店が表示されます。';
@@ -290,6 +324,8 @@ function openEditor(restaurant = null) {
   if (!canEdit || !loaded || loading || saving) return;
   editing = restaurant;
   form.reset();
+  nameInput.required = !restaurant || Boolean(restaurant.name);
+  byId('restaurant-name-required').hidden = !nameInput.required;
   clearFormError();
   const importPanel = byId('restaurant-import');
   importPanel.hidden = Boolean(restaurant);
@@ -316,7 +352,7 @@ function openDeleteDialog(restaurant) {
   if (!canEdit || !loaded || loading || saving) return;
   deleting = restaurant;
   deleteError.textContent = '';
-  byId('delete-message').textContent = '「' + restaurant.name + '」を削除しますか？';
+  byId('delete-message').textContent = '「' + restaurantTitle(restaurant) + '」を削除しますか？';
   deleteDialog.showModal();
 }
 
@@ -360,7 +396,7 @@ form.addEventListener('submit', async (event) => {
     formError.textContent = '写真のプレビューができてから保存してください。';
     return;
   }
-  if (!nameInput.value.trim()) {
+  if (nameInput.required && !nameInput.value.trim()) {
     showFieldError(nameInput, '店名を入力してください');
     return;
   }
@@ -370,6 +406,10 @@ form.addEventListener('submit', async (event) => {
     restaurant[field] = restaurant[field] === '' ? null : Number(restaurant[field]);
   }
   restaurant.scenes = data.getAll('scenes');
+  if (!restaurant.name && !tabelogShopKey(restaurant.tabelogUrl)) {
+    showFieldError(form.elements.tabelogUrl, '店名が空欄のときは食べログの店舗URLを入力してください。');
+    return;
+  }
   const previous = editing;
   const changed = new Set(previous ? store.changedFields(previous, restaurant) : Object.keys(restaurant));
   const invalid = [...form.elements].find((field) => field.validity?.badInput || (changed.has(field.name) && !field.validity.valid));
@@ -440,13 +480,13 @@ function setEditingAllowed(allowed) {
   if (canEdit === allowed) return;
   canEdit = allowed;
   addButton.hidden = !allowed;
-  museButton.hidden = !allowed;
+  enrichmentButton.hidden = !allowed;
   if (allowed) void photos.cleanup();
   if (!allowed) {
     if (editor.open) editor.close();
     if (deleteDialog.open) deleteDialog.close();
-    const importDialog = byId('muse-import-dialog');
-    if (importDialog.open && !saving) importDialog.close();
+    const enrichmentDialog = byId('enrichment-dialog');
+    if (enrichmentDialog.open && !saving) enrichmentDialog.close();
   }
   render();
 }
@@ -486,7 +526,7 @@ for (const dialog of [editor, deleteDialog]) {
   });
 }
 for (const filter of [search, budgetLimit, actualCostLimit]) filter.addEventListener('input', render);
-for (const filter of [areaFilter, genreFilter, sceneFilter, statusFilter, budgetType, sort]) {
+for (const filter of [areaFilter, genreFilter, sceneFilter, statusFilter, enrichmentFilter, budgetType, sort]) {
   filter.addEventListener('change', render);
 }
 const filterToggle = byId('filter-toggle');
@@ -500,7 +540,7 @@ async function loadRestaurants() {
   if (loading || saving) return;
   loading = true;
   addButton.disabled = true;
-  museButton.disabled = true;
+  enrichmentButton.disabled = true;
   retryLoad.hidden = true;
   storageError.textContent = '';
   storageStatus.textContent = 'お店を読み込み中…';
@@ -516,7 +556,7 @@ async function loadRestaurants() {
   } finally {
     loading = false;
     addButton.disabled = !loaded;
-    museButton.disabled = !loaded;
+    enrichmentButton.disabled = !loaded;
     storageStatus.textContent = '';
     storageStatus.hidden = true;
   }

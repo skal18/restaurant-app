@@ -118,7 +118,7 @@ window.restaurantPhotos = (() => {
     if (!path) return;
     const image = document.createElement('img');
     image.className = 'photo-cover';
-    image.alt = restaurant.name + 'の代表写真';
+    image.alt = (restaurant.name || '店名未設定') + 'の代表写真';
     image.hidden = true;
     card.append(image);
     placeholder.textContent = '写真を読み込み中';
@@ -144,7 +144,7 @@ window.restaurantPhotos = (() => {
       const image = document.createElement('img');
       image.alt = '写真 ' + (index + 1) + ' を拡大';
       if (index) image.loading = 'lazy';
-      action.addEventListener('click', () => void zoom(path, restaurant.name, index + 1));
+      action.addEventListener('click', () => void zoom(path, restaurant.name || '店名未設定', index + 1));
       action.append(image);
       item.append(action);
       list.append(item);
