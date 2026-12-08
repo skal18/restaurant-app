@@ -110,6 +110,10 @@ window.restaurantPhotos = (() => {
   });
 
   function addCover(card, restaurant) {
+    const placeholder = document.createElement('span');
+    placeholder.className = 'photo-placeholder';
+    placeholder.textContent = '写真なし';
+    card.append(placeholder);
     const path = restaurant.photoPaths?.[0];
     if (!path) return;
     const image = document.createElement('img');
@@ -117,34 +121,36 @@ window.restaurantPhotos = (() => {
     image.alt = restaurant.name + 'の代表写真';
     image.hidden = true;
     card.append(image);
-    void displayImage(image, path, () => { image.hidden = true; }, () => { image.hidden = false; });
+    placeholder.textContent = '写真を読み込み中';
+    void displayImage(image, path, () => {
+      image.hidden = true;
+      placeholder.hidden = false;
+      placeholder.textContent = '写真を読み込めませんでした';
+    }, () => {
+      image.hidden = false;
+      placeholder.hidden = true;
+    });
   }
 
   function addGallery(card, restaurant) {
     if (!restaurant.photoPaths?.length) return;
-    const details = document.createElement('details');
-    const summary = document.createElement('summary');
-    summary.textContent = '写真（' + restaurant.photoPaths.length + '枚）';
-    details.append(summary);
-    details.addEventListener('toggle', () => {
-      if (!details.open || details.childElementCount > 1) return;
-      const list = document.createElement('ul');
-      list.className = 'photo-thumbnails';
-      restaurant.photoPaths.forEach((path, index) => {
-        const item = document.createElement('li');
-        const action = document.createElement('button');
-        action.type = 'button';
-        const image = document.createElement('img');
-        image.alt = '写真 ' + (index + 1) + ' を拡大';
-        action.addEventListener('click', () => void zoom(path, restaurant.name, index + 1));
-        action.append(image);
-        item.append(action);
-        list.append(item);
-        void displayImage(image, path, () => { image.alt = '写真を読み込めませんでした'; });
-      });
-      details.append(list);
+    const list = document.createElement('ul');
+    list.className = 'photo-thumbnails detail-gallery';
+    list.setAttribute('aria-label', '店舗の写真');
+    restaurant.photoPaths.forEach((path, index) => {
+      const item = document.createElement('li');
+      const action = document.createElement('button');
+      action.type = 'button';
+      const image = document.createElement('img');
+      image.alt = '写真 ' + (index + 1) + ' を拡大';
+      if (index) image.loading = 'lazy';
+      action.addEventListener('click', () => void zoom(path, restaurant.name, index + 1));
+      action.append(image);
+      item.append(action);
+      list.append(item);
+      void displayImage(image, path, () => { image.alt = '写真を読み込めませんでした'; });
     });
-    card.append(details);
+    card.append(list);
   }
 
   function reset() {

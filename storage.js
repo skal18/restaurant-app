@@ -1,4 +1,14 @@
 window.restaurantStore = (() => {
+  const columnNames = {
+    name: 'name', rating: 'rating', tabelogRating: 'tabelog_rating', tabelogUrl: 'tabelog_url',
+    area: 'area', genre: 'genre', station: 'station', walk: 'walk',
+    lunch: 'lunch', dinner: 'dinner', noise: 'noise', scenes: 'scenes',
+    hours: 'hours', holiday: 'holiday', address: 'address', notes: 'notes', status: 'status',
+    actualCost: 'actual_cost', visitPeriod: 'visit_period',
+    genreDetail: 'genre_detail', museDetails: 'muse_details',
+  };
+  const numberFields = new Set(['rating', 'tabelogRating', 'walk', 'lunch', 'dinner', 'noise', 'actualCost']);
+
   async function client() {
     const supabase = await window.restaurantSupabaseReady;
     if (!supabase) throw new Error('Supabase is unavailable');
@@ -12,7 +22,7 @@ window.restaurantStore = (() => {
   }
 
   function fromRow(row) {
-    const { created_at, updated_at, tabelog_rating, tabelog_url, actual_cost, visit_period, ...restaurant } = row;
+    const { created_at, updated_at, tabelog_rating, tabelog_url, actual_cost, visit_period, genre_detail, muse_details, ...restaurant } = row;
     return {
       ...restaurant,
       createdAt: Date.parse(created_at),
@@ -22,26 +32,42 @@ window.restaurantStore = (() => {
       tabelogUrl: tabelog_url,
       actualCost: actual_cost == null ? null : Number(actual_cost),
       visitPeriod: visit_period ?? null,
+      genreDetail: genre_detail ?? null,
+      museDetails: muse_details ?? null,
     };
   }
 
-  function toRow(restaurant, previous) {
-    const { tabelogRating, tabelogUrl, actualCost, visitPeriod, ...fields } = restaurant;
-    const row = { ...fields, tabelog_rating: tabelogRating, tabelog_url: tabelogUrl || null };
-    // Omit unused visit fields so existing saves also work before the migration.
-    if (actualCost != null || previous?.actualCost != null) row.actual_cost = actualCost;
-    if (visitPeriod || previous?.visitPeriod) row.visit_period = visitPeriod || null;
-    return row;
+  function fieldValue(field, value) {
+    if (field === 'scenes') return [...new Set(value ?? [])];
+    if (value == null || value === '') return null;
+    if (numberFields.has(field)) return Number(value);
+    return typeof value === 'string' ? value.trim() || null : value;
+  }
+
+  function changedFields(previous, restaurant) {
+    return Object.keys(columnNames).filter((field) => {
+      if (!Object.hasOwn(restaurant, field)) return false;
+      const current = fieldValue(field, previous[field]);
+      const changed = fieldValue(field, restaurant[field]);
+      if (field === 'scenes') return current.length !== changed.length || changed.some((scene) => !current.includes(scene));
+      return JSON.stringify(current) !== JSON.stringify(changed);
+    });
+  }
+
+  function toRow(restaurant, fields) {
+    return Object.fromEntries(fields.map((field) => [columnNames[field], fieldValue(field, restaurant[field])]));
   }
 
   // Require one returned row. An RLS-filtered update or delete can return zero rows.
   async function changedRow(request) {
     const rows = await result(request);
-    if (rows.length !== 1) throw new Error('The restaurant was not changed');
+    if (rows.length !== 1) throw Object.assign(new Error('The restaurant was not changed'), { code: 'RESTAURANT_NOT_CHANGED' });
     return rows[0];
   }
 
   return {
+    changedFields,
+
     async canEdit() {
       const supabase = await client();
       const request = supabase.schema('public').rpc('can_edit_restaurants')
@@ -65,12 +91,15 @@ window.restaurantStore = (() => {
 
     async create(restaurant) {
       const supabase = await client();
-      return fromRow(await changedRow(supabase.from('restaurants').insert(toRow(restaurant)).select()));
+      const fields = changedFields({}, restaurant);
+      return fromRow(await changedRow(supabase.from('restaurants').insert(toRow(restaurant, fields)).select()));
     },
 
     async update(previous, restaurant) {
+      const fields = changedFields(previous, restaurant);
+      if (!fields.length) return previous;
       const supabase = await client();
-      const request = supabase.from('restaurants').update(toRow(restaurant, previous))
+      const request = supabase.from('restaurants').update(toRow(restaurant, fields))
         .eq('id', previous.id).eq('updated_at', previous.updatedAt).select();
       return fromRow(await changedRow(request));
     },

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f5ef">
+    <meta name="theme-color" content="#121212">
     <title>Restaurant App | わたしの食べ歩き帳</title>
     <link rel="stylesheet" href="styles.css">
     <script src="supabase-config.js" defer></script>
@@ -11,13 +11,13 @@
     <script src="restaurant-photos.js" defer></script>
     <script src="app.js" defer></script>
     <script src="restaurant-import.js" defer></script>
+    <script src="muse-import.js" defer></script>
     <script src="auth.js" defer></script>
   </head>
   <body>
     <header class="masthead">
       <div class="shell masthead-inner">
-        <span class="wordmark">Restaurant App</span>
-        <span class="masthead-caption">わたしの食べ歩き帳</span>
+        <a class="wordmark" href="#page-title">Restaurant App</a>
         <div class="account">
           <span id="auth-status" role="status">ログイン状態を確認中</span>
           <button type="button" id="login-button" class="secondary" aria-haspopup="dialog" disabled>ログイン</button>
@@ -28,11 +28,14 @@
     <main class="shell">
       <p id="auth-error" class="error" role="alert"></p>
       <section class="intro" aria-labelledby="page-title">
-        <div>
-          <h1 id="page-title">お店リスト</h1>
-          <p>訪れたお店の記録と、次に行きたいお店をひとつに。</p>
+        <div class="intro-content">
+          <h1 id="page-title">わたしの<br>食べ歩き帳</h1>
+          <p>訪れたお店と、次に行きたいお店を記録する。</p>
+          <div class="intro-actions actions">
+            <button type="button" id="add-restaurant" class="primary" aria-haspopup="dialog" hidden><span aria-hidden="true">＋</span> お店を追加</button>
+            <button type="button" id="muse-import-button" class="secondary" aria-haspopup="dialog" hidden>Museから一括登録</button>
+          </div>
         </div>
-        <button type="button" id="add-restaurant" class="primary" aria-haspopup="dialog" hidden><span aria-hidden="true">＋</span> お店を追加</button>
       </section>
 
       <section class="filters" aria-label="検索と絞り込み">
@@ -52,7 +55,8 @@
             </select>
           </label>
         </div>
-        <div class="filter-grid">
+        <button type="button" class="secondary" id="filter-toggle" aria-expanded="false" aria-controls="filter-fields">絞り込み条件</button>
+        <div class="filter-grid" id="filter-fields">
           <label>エリア<select id="area-filter"><option value="">すべて</option></select></label>
           <label>ジャンル<select id="genre-filter"><option value="">すべて</option></select></label>
           <label>予算の種類
@@ -69,7 +73,7 @@
 
       <section class="collection" aria-labelledby="collection-title">
         <div class="collection-header">
-          <h2 id="collection-title">登録したお店 <span id="result-count" aria-live="polite"></span></h2>
+          <h2 id="collection-title">お店リスト <span id="result-count" aria-live="polite"></span></h2>
           <label class="status-filter">訪問状況
             <select id="status-filter">
               <option value="">すべて</option>
@@ -151,7 +155,7 @@
             <label>エリア<input name="area" type="text" list="area-options"></label>
             <label>ジャンル<input name="genre" type="text" list="genre-options"></label>
             <label>最寄り駅<input name="station" type="text"></label>
-            <label>駅からの徒歩時間（分）<input name="walk" type="number" min="0" max="2147483647" step="1" inputmode="numeric"></label>
+            <label>駅からの徒歩時間（分）<input name="walk" type="number" min="0" max="2147483647" step="any" inputmode="decimal"></label>
             <label>ランチ予算（円）<input name="lunch" type="number" min="0" max="2147483647" step="1" inputmode="numeric"></label>
             <label>ディナー予算（円）<input name="dinner" type="number" min="0" max="2147483647" step="1" inputmode="numeric"></label>
             <label>実際にかかった金額（1人あたり・円）
@@ -213,6 +217,16 @@
       </form>
     </dialog>
 
+    <dialog id="restaurant-details" class="restaurant-details" aria-labelledby="restaurant-details-title">
+      <form method="dialog">
+        <div class="dialog-heading detail-heading">
+          <h2 id="restaurant-details-title"></h2>
+          <button type="submit" class="secondary" autofocus>閉じる</button>
+        </div>
+        <div id="restaurant-details-body" class="dialog-body"></div>
+      </form>
+    </dialog>
+
     <dialog id="restaurant-photo-viewer" class="photo-viewer" aria-labelledby="photo-viewer-title">
       <form method="dialog">
         <div class="dialog-heading"><h2 id="photo-viewer-title">店舗の写真</h2></div>
@@ -221,6 +235,32 @@
           <p id="photo-viewer-status" role="status"></p>
         </div>
         <div class="dialog-footer"><div class="actions"><button type="submit" class="secondary" autofocus>閉じる</button></div></div>
+      </form>
+    </dialog>
+
+    <dialog id="muse-import-dialog" aria-labelledby="muse-import-title">
+      <form id="muse-import-form" novalidate>
+        <div class="dialog-heading"><h2 id="muse-import-title">Museから一括登録</h2></div>
+        <div class="dialog-body">
+          <label>Museの店舗一覧JSON
+            <textarea id="muse-json" rows="5" spellcheck="false" autofocus></textarea>
+          </label>
+          <button type="button" id="muse-preview-button" class="secondary">プレビューを作成</button>
+          <p id="muse-error" class="error" role="alert"></p>
+          <section id="muse-preview" aria-label="登録前のプレビュー" hidden>
+            <p>店舗名を開いて内容を修正できます。登録する店舗にチェックを付けてください。すべて訪問済みとして登録します。</p>
+            <p>登録した内容は、メモやMuseの追加情報を含め、未ログインでも閲覧できます。公開したくない情報は該当欄から削除するか、その店舗のチェックを外してください。</p>
+            <div id="muse-drafts"></div>
+            <label class="muse-check"><input type="checkbox" id="muse-confirm">公開する内容を確認しました</label>
+          </section>
+        </div>
+        <div class="dialog-footer">
+          <p id="muse-results" role="status"></p>
+          <div class="actions">
+            <button type="button" id="muse-cancel" class="secondary">閉じる</button>
+            <button type="submit" id="muse-register" class="primary" disabled>選択した店舗を一括登録</button>
+          </div>
+        </div>
       </form>
     </dialog>
 
