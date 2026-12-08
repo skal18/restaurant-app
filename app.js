@@ -39,6 +39,7 @@ let invalidField = null;
 let saving = false;
 let userId = null;
 let permissionRequest = 0;
+let checkingPermissions = false;
 let canEdit = false;
 let loading = false;
 let loaded = false;
@@ -97,12 +98,6 @@ function safeUrl(value) {
     return null;
   }
   return null;
-}
-
-function tabelogShopKey(value) {
-  return typeof value === 'string'
-    ? value.trim().match(/^https?:\/\/(?:(?:www|s)\.)?tabelog\.com\/(?:[a-z]{2}\/)?[a-z]+\/a[0-9]+\/a[0-9]+\/([0-9]+)(?:[/?#]|$)/i)?.[1]
-    : undefined;
 }
 
 function restaurantTitle(restaurant) {
@@ -498,6 +493,7 @@ window.addEventListener('restaurant-auth-change', async (event) => {
   }
   const request = ++permissionRequest;
   permissionError.textContent = '';
+  checkingPermissions = Boolean(userId);
   if (!userId) return;
   // Let Supabase finish processing the auth event before requesting a session-backed API.
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -513,6 +509,11 @@ window.addEventListener('restaurant-auth-change', async (event) => {
     permissionError.textContent = code === 'PGRST202'
       ? '編集権限の確認機能が Supabase に見つかりません。管理者は fix_permissions.sql を実行してください。店舗の閲覧・検索は引き続き利用できます。'
       : '編集権限を確認できませんでした。通信環境と Supabase の権限設定を確認し、ページを再読み込みしてください。店舗の閲覧・検索は引き続き利用できます。';
+  } finally {
+    if (request === permissionRequest) {
+      checkingPermissions = false;
+      window.dispatchEvent(new Event('restaurant-state-change'));
+    }
   }
 });
 byId('cancel-restaurant').addEventListener('click', () => editor.close());
@@ -545,6 +546,7 @@ async function loadRestaurants() {
   storageError.textContent = '';
   storageStatus.textContent = 'お店を読み込み中…';
   storageStatus.hidden = false;
+  window.dispatchEvent(new Event('restaurant-state-change'));
   try {
     restaurants = await store.load();
     await photos.load(restaurants);
@@ -559,6 +561,7 @@ async function loadRestaurants() {
     enrichmentButton.disabled = !loaded;
     storageStatus.textContent = '';
     storageStatus.hidden = true;
+    window.dispatchEvent(new Event('restaurant-state-change'));
   }
   refreshOptions('area', areaFilter);
   refreshOptions('genre', genreFilter);

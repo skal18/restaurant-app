@@ -13,6 +13,14 @@
   const errors = byId('enrichment-errors');
   const close = byId('enrichment-close');
   const setup = byId('enrichment-setup');
+  const sharedPanel = byId('shared-restaurant');
+  const sharedStatus = byId('shared-restaurant-status');
+  const resumeShare = byId('resume-shared-restaurant');
+  const dismissShare = byId('dismiss-shared-restaurant');
+  const loginButton = byId('login-button');
+  const shareKey = 'shared-tabelog';
+  const pendingShareKey = 'restaurant-app:shared-tabelog';
+  let sharedUrl = getSharedUrl();
   const fields = {
     name: '店名', area: 'エリア', genre: 'ジャンル', genre_detail: 'ジャンル詳細',
     station: '最寄り駅', walk: '徒歩時間', hours: '営業時間', holiday: '定休日',
@@ -51,9 +59,56 @@
     return () => { for (const control of controls) control.disabled = false; };
   }
 
-  enrichmentButton.addEventListener('click', () => {
+  function getSharedUrl() {
+    const page = new URL(location.href);
+    const params = new URLSearchParams(page.hash.slice(1));
+    let value = params.get(shareKey);
+    if (value === null) {
+      try { value = sessionStorage.getItem(pendingShareKey); } catch { /* Continue in memory. */ }
+    } else {
+      history.replaceState(history.state, '', page.pathname + page.search);
+    }
+    if (value === null) return null;
+    const url = value.length <= 2048 && tabelogShopKey(value) ? safeUrl(value) ?? '' : '';
+    try { sessionStorage.setItem(pendingShareKey, url); } catch { /* Continue in memory. */ }
+    return url;
+  }
+
+  function clearShare() {
+    sharedUrl = null;
+    try { sessionStorage.removeItem(pendingShareKey); } catch { /* Continue in memory. */ }
+    updateShare();
+  }
+
+  function updateShare() {
+    sharedPanel.hidden = sharedUrl === null;
+    resumeShare.hidden = true;
+    if (sharedUrl === null) return;
+    if (!sharedUrl) {
+      sharedStatus.textContent = '共有内容に食べログの店舗URLが見つかりませんでした。';
+    } else if (!userId) {
+      sharedStatus.textContent = '共有された店舗を仮登録するにはログインしてください。';
+      resumeShare.textContent = 'ログインして続ける';
+      resumeShare.hidden = false;
+      resumeShare.disabled = loginButton.disabled;
+    } else if (checkingPermissions) {
+      sharedStatus.textContent = '共有された店舗の登録に必要な編集権限を確認中です。';
+    } else if (!canEdit) {
+      sharedStatus.textContent = '共有された店舗を仮登録するには編集権限が必要です。';
+    } else if (loading || !loaded) {
+      sharedStatus.textContent = '一覧の読み込みが完了すると、共有された店舗を確認できます。';
+    } else {
+      sharedStatus.textContent = '食べログの店舗URLを受け取りました。';
+      resumeShare.textContent = '仮登録へ進む';
+      resumeShare.hidden = false;
+      resumeShare.disabled = false;
+    }
+  }
+
+  function openEnrichment(url = '') {
     if (!canEdit || !loaded || loading || saving) return;
     draftForm.reset();
+    draftUrl.value = url;
     importForm.reset();
     setMessage(draftMessage, '');
     setMessage(results, '');
@@ -61,7 +116,20 @@
     setup.hidden = true;
     refreshExport();
     dialog.showModal();
+  }
+
+  enrichmentButton.addEventListener('click', () => openEnrichment());
+  resumeShare.addEventListener('click', () => {
+    if (!userId) loginButton.click();
+    else if (sharedUrl && !checkingPermissions) openEnrichment(sharedUrl);
   });
+  dismissShare.addEventListener('click', () => {
+    clearShare();
+    (canEdit && loaded ? enrichmentButton : byId('search')).focus();
+  });
+  window.addEventListener('restaurant-auth-change', updateShare);
+  window.addEventListener('restaurant-state-change', updateShare);
+  updateShare();
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('cancel', (event) => { if (saving) event.preventDefault(); });
 
@@ -96,6 +164,7 @@
     }
     if (restaurants.some((restaurant) => tabelogShopKey(restaurant.tabelogUrl) === key)) {
       setMessage(draftMessage, '同じ食べログの店舗がすでに登録されています。', true);
+      if (tabelogShopKey(sharedUrl) === key) clearShare();
       return;
     }
     saving = true;
@@ -105,10 +174,12 @@
     try {
       await store.createDraft(url);
       saved = true;
+      if (tabelogShopKey(sharedUrl) === key) clearShare();
       draftForm.reset();
       setMessage(draftMessage, '仮登録しました。一覧では「店名未設定」「未補完」と表示されます。');
     } catch (error) {
       setMessage(draftMessage, errorText(error), true);
+      if (error?.code === '23505' && tabelogShopKey(sharedUrl) === key) clearShare();
     } finally {
       saving = false;
       unlock();

@@ -5,14 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#121212">
     <title>Restaurant App | わたしの食べ歩き帳</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/restaurant-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="icons/restaurant-180.png">
     <link rel="stylesheet" href="styles.css">
     <script src="supabase-config.js" defer></script>
     <script src="storage.js" defer></script>
     <script src="restaurant-photos.js" defer></script>
+    <script src="tabelog-url.js" defer></script>
     <script src="app.js" defer></script>
     <script src="restaurant-import.js" defer></script>
     <script src="restaurant-enrichment.js" defer></script>
     <script src="auth.js" defer></script>
+    <script src="pwa.js" defer></script>
   </head>
   <body>
     <header class="masthead">
@@ -27,6 +32,13 @@
     </header>
     <main class="shell">
       <p id="auth-error" class="error" role="alert"></p>
+      <section id="shared-restaurant" class="shared-restaurant" aria-label="共有された店舗" hidden>
+        <p id="shared-restaurant-status" role="status"></p>
+        <div class="actions">
+          <button type="button" id="resume-shared-restaurant" class="primary" hidden></button>
+          <button type="button" id="dismiss-shared-restaurant" class="secondary">共有を取り消す</button>
+        </div>
+      </section>
       <section class="intro" aria-labelledby="page-title">
         <div class="intro-content">
           <h1 id="page-title">わたしの<br>食べ歩き帳</h1>
