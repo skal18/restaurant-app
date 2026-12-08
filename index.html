@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f5ef">
+    <title>Restaurant App | わたしの食べ歩き帳</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="supabase-config.js" defer></script>
+    <script src="storage.js" defer></script>
+    <script src="app.js" defer></script>
+    <script src="auth.js" defer></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="shell masthead-inner">
+        <span class="wordmark">Restaurant App</span>
+        <span class="masthead-caption">わたしの食べ歩き帳</span>
+        <div class="account">
+          <span id="auth-status" role="status">ログイン状態を確認中</span>
+          <button type="button" id="login-button" class="secondary" aria-haspopup="dialog" disabled>ログイン</button>
+          <button type="button" id="logout-button" class="secondary" hidden>ログアウト</button>
+        </div>
+      </div>
+    </header>
+    <main class="shell">
+      <p id="auth-error" class="error" role="alert"></p>
+      <section class="intro" aria-labelledby="page-title">
+        <div>
+          <h1 id="page-title">お店リスト</h1>
+          <p>訪れたお店の記録と、次に行きたいお店をひとつに。</p>
+        </div>
+        <button type="button" id="add-restaurant" class="primary" aria-haspopup="dialog" hidden><span aria-hidden="true">＋</span> お店を追加</button>
+      </section>
+
+      <section class="filters" aria-label="検索と絞り込み">
+        <div class="search-line">
+          <label class="search-field">店名で検索
+            <input type="search" id="search" placeholder="店名を入力">
+          </label>
+          <label>並べ替え
+            <select id="sort">
+              <option value="newest">登録日が新しい順</option>
+              <option value="oldest">登録日が古い順</option>
+              <option value="rating">自分の評価が高い順</option>
+              <option value="lunch">ランチ予算が低い順</option>
+              <option value="dinner">ディナー予算が低い順</option>
+            </select>
+          </label>
+        </div>
+        <div class="filter-grid">
+          <label>エリア<select id="area-filter"><option value="">すべて</option></select></label>
+          <label>ジャンル<select id="genre-filter"><option value="">すべて</option></select></label>
+          <label>予算の種類
+            <select id="budget-type">
+              <option value="lunch">ランチ</option>
+              <option value="dinner">ディナー</option>
+            </select>
+          </label>
+          <label>予算上限（円）<input type="number" id="budget-limit" min="0" step="1" placeholder="上限なし"></label>
+          <label>利用シーン<select id="scene-filter"><option value="">すべて</option></select></label>
+        </div>
+      </section>
+
+      <section class="collection" aria-labelledby="collection-title">
+        <div class="collection-header">
+          <h2 id="collection-title">登録したお店 <span id="result-count" aria-live="polite"></span></h2>
+          <label class="status-filter">訪問状況
+            <select id="status-filter">
+              <option value="">すべて</option>
+              <option value="visited">訪問済み</option>
+              <option value="wishlist">行きたい</option>
+            </select>
+          </label>
+        </div>
+        <p id="storage-error" class="error" role="alert"></p>
+        <p id="permission-error" class="error" role="alert"></p>
+        <p id="storage-status" role="status"></p>
+        <button type="button" id="retry-load" class="secondary" hidden>一覧を再読み込み</button>
+        <div class="empty" id="empty-state" hidden>
+          <h3 id="empty-title"></h3>
+          <p id="empty-description"></p>
+        </div>
+        <ul id="restaurants" class="restaurant-grid" aria-label="登録したお店"></ul>
+      </section>
+    </main>
+
+    <dialog id="login-dialog" class="compact-dialog" aria-labelledby="login-title">
+      <form id="login-form" method="dialog">
+        <div class="dialog-heading"><h2 id="login-title">ログイン</h2></div>
+        <div class="dialog-body login-fields">
+          <label>メールアドレス
+            <input name="email" type="email" autocomplete="username" required autofocus>
+          </label>
+          <label>パスワード
+            <input name="password" type="password" autocomplete="current-password" required>
+          </label>
+        </div>
+        <div class="dialog-footer">
+          <p id="login-error" class="error" role="alert"></p>
+          <div class="actions">
+            <button type="button" id="cancel-login" class="secondary">キャンセル</button>
+            <button type="submit" id="submit-login" class="primary">ログイン</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="editor" aria-labelledby="editor-title">
+      <form id="restaurant-form" novalidate>
+        <div class="dialog-heading"><h2 id="editor-title">お店を追加</h2></div>
+        <div class="dialog-body">
+          <div class="form-grid">
+            <label>店名 <span class="required">必須</span>
+              <input id="restaurant-name" name="name" type="text" required autofocus>
+            </label>
+            <label>訪問状況
+              <select name="status"><option value="wishlist">行きたい</option><option value="visited">訪問済み</option></select>
+            </label>
+            <label>自分の評価点（5点満点）
+              <input name="rating" type="number" min="0" max="5" step="0.1" inputmode="decimal" placeholder="例 4.5">
+            </label>
+            <label>食べログの評価点
+              <input name="tabelogRating" type="number" min="0" max="5" step="0.01" inputmode="decimal" placeholder="例 3.65">
+            </label>
+            <label>エリア<input name="area" type="text" list="area-options"></label>
+            <label>ジャンル<input name="genre" type="text" list="genre-options"></label>
+            <label>最寄り駅<input name="station" type="text"></label>
+            <label>駅からの徒歩時間（分）<input name="walk" type="number" min="0" step="1" inputmode="numeric"></label>
+            <label>ランチ予算（円）<input name="lunch" type="number" min="0" step="1" inputmode="numeric"></label>
+            <label>ディナー予算（円）<input name="dinner" type="number" min="0" step="1" inputmode="numeric"></label>
+            <label class="wide">賑やかさ
+              <select name="noise">
+                <option value="">未設定</option>
+                <option value="1">1 — とても静か</option>
+                <option value="2">2 — やや静か</option>
+                <option value="3">3 — ふつう</option>
+                <option value="4">4 — やや賑やか</option>
+                <option value="5">5 — とても賑やか</option>
+              </select>
+            </label>
+            <fieldset class="wide">
+              <legend>利用シーン</legend>
+              <div class="scenes">
+                <label><input type="checkbox" name="scenes" value="一人">一人</label>
+                <label><input type="checkbox" name="scenes" value="友達">友達</label>
+                <label><input type="checkbox" name="scenes" value="デート">デート</label>
+                <label><input type="checkbox" name="scenes" value="家族">家族</label>
+              </div>
+            </fieldset>
+            <label>営業時間<input name="hours" type="text"></label>
+            <label>定休日<input name="holiday" type="text"></label>
+            <label class="wide">住所<input name="address" type="text"></label>
+            <label class="wide">食べログのURL<input name="tabelogUrl" type="url" placeholder="https://tabelog.com/..." inputmode="url"></label>
+            <label class="wide">感想・メモ<textarea name="notes" rows="4"></textarea></label>
+          </div>
+          <datalist id="area-options"></datalist>
+          <datalist id="genre-options"></datalist>
+        </div>
+        <div class="dialog-footer">
+          <p id="restaurant-error" class="error" role="alert"></p>
+          <p id="restaurant-progress" role="status"></p>
+          <div class="actions">
+            <button type="button" id="cancel-restaurant" class="secondary">キャンセル</button>
+            <button type="submit" id="save-restaurant" class="primary">登録</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="delete-dialog" class="compact-dialog" aria-labelledby="delete-title" aria-describedby="delete-message">
+      <form method="dialog">
+        <div class="dialog-heading"><h2 id="delete-title">お店を削除</h2></div>
+        <div class="dialog-body"><p id="delete-message"></p></div>
+        <div class="dialog-footer">
+          <p id="delete-error" class="error" role="alert"></p>
+          <p id="delete-progress" role="status"></p>
+          <div class="actions">
+            <button value="cancel" class="secondary" autofocus>キャンセル</button>
+            <button value="delete" class="danger">削除する</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

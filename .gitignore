@@ -1,0 +1,27 @@
+# Local configuration and secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+.netrc
+secrets/
+
+# Local records, exports and database backups
+data/
+exports/
+backups/
+*.dump
+*.backup
+*.sqlite
+*.sqlite3
+*.db
+
+# Dependencies, logs, and operating system files
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+Desktop.ini
