@@ -9,6 +9,9 @@
   const copyMessage = byId('enrichment-copy-message');
   const input = byId('enrichment-json');
   const importForm = byId('enrichment-import-form');
+  const coordinateForm = byId('coordinate-import-form');
+  const coordinateInput = byId('coordinate-import-json');
+  const coordinateStatus = byId('coordinate-import-status');
   const results = byId('enrichment-result');
   const errors = byId('enrichment-errors');
   const close = byId('enrichment-close');
@@ -110,6 +113,8 @@
     draftForm.reset();
     draftUrl.value = url;
     importForm.reset();
+    coordinateForm.reset();
+    setMessage(coordinateStatus, '');
     setMessage(draftMessage, '');
     setMessage(results, '');
     errors.replaceChildren();
@@ -190,10 +195,14 @@
     }
   });
 
-  function parseRows(text) {
+  function parseJson(text) {
     const trimmed = text.trim();
     const fence = trimmed.match(/^```(?:json)?\s*\n([\s\S]*?)\n\s*```$/i);
-    const data = JSON.parse(fence ? fence[1] : trimmed);
+    return JSON.parse(fence ? fence[1] : trimmed);
+  }
+
+  function parseRows(text) {
+    const data = parseJson(text);
     const rows = Array.isArray(data) ? data : data?.restaurants;
     if (!Array.isArray(rows) || !rows.length) throw new Error('店舗情報を配列で貼り付けてください。');
     return rows;
@@ -266,5 +275,40 @@
         refreshExport();
       }
     }
+  });
+
+  coordinateForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!canEdit || !loaded || loading || saving) return;
+    let report;
+    try {
+      report = parseJson(coordinateInput.value);
+    } catch {
+      setMessage(coordinateStatus, '座標の確認結果JSONの形式を確認してください。', true);
+      return;
+    }
+    if (report?.mode !== 'reviewed_coordinates' || !Array.isArray(report.approved) || !report.approved.length) {
+      setMessage(coordinateStatus, '反映対象が入った座標の確認結果JSONを貼り付けてください。', true);
+      return;
+    }
+    saving = true;
+    const unlock = lockDialog();
+    setMessage(coordinateStatus, '座標を反映中…');
+    let applied = 0;
+    try {
+      const counts = await store.applyCoordinateReview(report.approved);
+      applied = counts.applied;
+      setMessage(coordinateStatus, '反映 ' + applied + '件、保留 ' + counts.skipped + '件');
+    } catch (error) {
+      const message = error?.code === 'PGRST202'
+        ? 'Supabaseで add_restaurant_coordinate_provenance.sql を適用してください。'
+        : error?.code === '42501' ? '編集権限がありません。'
+        : '座標を反映できませんでした。確認結果JSONと通信状況を確認してください。';
+      setMessage(coordinateStatus, message, true);
+    } finally {
+      saving = false;
+      unlock();
+    }
+    if (applied) await loadRestaurants();
   });
 })();

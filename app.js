@@ -25,6 +25,7 @@ const sceneInputs = [...form.querySelectorAll('[name="scenes"]')];
 const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' });
 const visitPeriodLabels = { lunch: 'ランチ', dinner: 'ディナー', other: 'その他' };
 const date = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium' });
+const coordinateDate = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tokyo' });
 const store = window.restaurantStore;
 const photos = window.restaurantPhotos;
 const storageError = byId('storage-error');
@@ -52,6 +53,9 @@ function saveErrorMessage(failure) {
   console.warn('Supabase: 店舗または写真の保存を確認できませんでした。', { code, status: cause.status ?? cause.statusCode });
   if (failure instanceof PhotoSaveError) return failure.message;
   if (code === 'PGRST204' || code === '42703') {
+    if (/latitude|longitude/i.test(cause.message ?? '')) {
+      return '座標の保存には、Supabaseで add_restaurant_coordinates.sql の適用が必要です。';
+    }
     return 'Supabaseに保存先の項目が見つかりません。実績額や利用時間帯を変更した場合は add_visit_details.sql の適用を確認してください。';
   }
   if (code === 'RESTAURANT_NOT_CHANGED' || code === '42501') {
@@ -150,6 +154,8 @@ function openRestaurantDetails(restaurant) {
 
   const intro = element('div', undefined, 'detail-summary');
   if (needsEnrichment(restaurant)) intro.append(element('span', '未補完', 'tag incomplete-tag'));
+  const abrPoint = restaurant.coordinateSource === 'address_base_registry';
+  if (abrPoint) intro.append(element('span', 'おおよその位置', 'tag'));
   const location = restaurantLocation(restaurant);
   if (location) intro.append(element('p', location, 'card-meta'));
   const tags = restaurantTags(restaurant);
@@ -157,6 +163,12 @@ function openRestaurantDetails(restaurant) {
   if (restaurant.tabelogRating != null) intro.append(element('span', '食べログ ' + restaurant.tabelogRating.toFixed(2), 'tabelog-rating'));
   if (intro.childElementCount) body.append(intro);
 
+  const acquiredAt = Date.parse(restaurant.coordinateAcquiredAt);
+  const coordinatePrecision = {
+    basic_number_reference_point: '住所の基礎番号の参照点',
+    residence_number_reference_point: '住居番号の参照点',
+    manual_unspecified: '精度未指定',
+  }[restaurant.coordinatePrecision];
   const details = facts([
     ...restaurantFacts(restaurant),
     ['ジャンル詳細', restaurant.genreDetail],
@@ -164,6 +176,10 @@ function openRestaurantDetails(restaurant) {
     ['営業時間', restaurant.hours],
     ['定休日', restaurant.holiday],
     ['住所', restaurant.address],
+    ['座標の取得元', abrPoint ? 'アドレス・ベース・レジストリ（デジタル庁）' : restaurant.coordinateSource === 'manual' ? '手動入力' : null],
+    ['座標の精度', coordinatePrecision],
+    [restaurant.coordinateSource === 'manual' ? '座標の手動更新日時（日本時間）' : '座標の取得日時（日本時間）',
+      Number.isFinite(acquiredAt) ? coordinateDate.format(acquiredAt) : null],
     ['元の予算', formatImportedDetail(restaurant.museDetails?.budget)],
     ['おすすめ料理', formatImportedDetail(restaurant.museDetails?.recommended)],
     ['再訪', formatImportedDetail(restaurant.museDetails?.revisit)],
@@ -296,6 +312,7 @@ function render() {
   let emptyDescription = canEdit ? '「お店を追加」から店名を登録できます。' : 'ここに登録されたお店が表示されます。';
   if (restaurants.length) emptyDescription = '検索や絞り込みの条件を調整してください。';
   byId('empty-description').textContent = emptyDescription;
+  restaurantMap.update(shown, loaded);
 }
 
 function clearFormError() {
@@ -397,7 +414,7 @@ form.addEventListener('submit', async (event) => {
   }
   const data = new FormData(form);
   const restaurant = Object.fromEntries([...data].map(([key, value]) => [key, value.trim()]));
-  for (const field of ['rating', 'tabelogRating', 'walk', 'lunch', 'dinner', 'noise', 'actualCost']) {
+  for (const field of ['rating', 'tabelogRating', 'walk', 'lunch', 'dinner', 'noise', 'actualCost', 'latitude', 'longitude']) {
     restaurant[field] = restaurant[field] === '' ? null : Number(restaurant[field]);
   }
   restaurant.scenes = data.getAll('scenes');
@@ -410,6 +427,11 @@ form.addEventListener('submit', async (event) => {
   const invalid = [...form.elements].find((field) => field.validity?.badInput || (changed.has(field.name) && !field.validity.valid));
   if (invalid) {
     showFieldError(invalid, invalid.validationMessage);
+    return;
+  }
+  if ((restaurant.latitude === null) !== (restaurant.longitude === null)) {
+    const missing = restaurant.latitude === null ? form.elements.latitude : form.elements.longitude;
+    showFieldError(missing, '緯度と経度を両方入力するか、両方を空欄にしてください。');
     return;
   }
   if (changed.has('tabelogUrl') && restaurant.tabelogUrl && !safeUrl(restaurant.tabelogUrl)) {

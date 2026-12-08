@@ -6,8 +6,9 @@ window.restaurantStore = (() => {
     hours: 'hours', holiday: 'holiday', address: 'address', notes: 'notes', status: 'status',
     actualCost: 'actual_cost', visitPeriod: 'visit_period',
     genreDetail: 'genre_detail', museDetails: 'muse_details',
+    latitude: 'latitude', longitude: 'longitude',
   };
-  const numberFields = new Set(['rating', 'tabelogRating', 'walk', 'lunch', 'dinner', 'noise', 'actualCost']);
+  const numberFields = new Set(['rating', 'tabelogRating', 'walk', 'lunch', 'dinner', 'noise', 'actualCost', 'latitude', 'longitude']);
 
   async function client() {
     const supabase = await window.restaurantSupabaseReady;
@@ -35,6 +36,11 @@ window.restaurantStore = (() => {
       genreDetail: genre_detail ?? null,
       museDetails: muse_details ?? null,
       needsEnrichment: needs_enrichment,
+      latitude: row.latitude == null ? null : Number(row.latitude),
+      longitude: row.longitude == null ? null : Number(row.longitude),
+      coordinateSource: row.coordinate_source ?? null,
+      coordinatePrecision: row.coordinate_precision ?? null,
+      coordinateAcquiredAt: row.coordinate_acquired_at ?? null,
     };
   }
 
@@ -77,6 +83,11 @@ window.restaurantStore = (() => {
     async enrich(id, url, fields) {
       const supabase = await client();
       return await result(supabase.rpc('enrich_restaurant', { p_id: id, p_url: url, p_fields: fields }));
+    },
+
+    async applyCoordinateReview(candidates) {
+      const supabase = await client();
+      return await result(supabase.rpc('apply_restaurant_coordinate_review', { p_candidates: candidates }));
     },
 
     async canEdit() {

@@ -13,6 +13,7 @@
     <script src="storage.js" defer></script>
     <script src="restaurant-photos.js" defer></script>
     <script src="tabelog-url.js" defer></script>
+    <script src="restaurant-map.js" defer></script>
     <script src="app.js" defer></script>
     <script src="restaurant-import.js" defer></script>
     <script src="restaurant-enrichment.js" defer></script>
@@ -85,8 +86,14 @@
 
       <section class="collection" aria-labelledby="collection-title">
         <div class="collection-header">
-          <h2 id="collection-title">お店リスト <span id="result-count" aria-live="polite"></span></h2>
-          <div class="actions">
+          <div class="collection-heading">
+            <h2 id="collection-title">お店リスト <span id="result-count" aria-live="polite"></span></h2>
+            <div class="view-switch" role="group" aria-label="店舗の表示方法">
+              <button type="button" id="show-list" aria-controls="restaurant-list-view" aria-pressed="true">一覧</button>
+              <button type="button" id="show-map" aria-controls="restaurant-map-view" aria-pressed="false">地図</button>
+            </div>
+          </div>
+          <div class="actions collection-filters">
             <span id="enrichment-count" class="enrichment-count" aria-live="polite"></span>
             <label class="enrichment-filter" id="enrichment-filter-label" hidden><input type="checkbox" id="enrichment-filter">未補完のみ</label>
             <label class="status-filter">訪問状況
@@ -103,11 +110,34 @@
         <p id="photo-cleanup-status" class="error" role="status"></p>
         <p id="storage-status" role="status"></p>
         <button type="button" id="retry-load" class="secondary" hidden>一覧を再読み込み</button>
-        <div class="empty" id="empty-state" hidden>
-          <h3 id="empty-title"></h3>
-          <p id="empty-description"></p>
+        <div id="restaurant-list-view">
+          <div class="empty" id="empty-state" hidden>
+            <h3 id="empty-title"></h3>
+            <p id="empty-description"></p>
+          </div>
+          <ul id="restaurants" class="restaurant-grid" aria-label="登録したお店"></ul>
         </div>
-        <ul id="restaurants" class="restaurant-grid" aria-label="登録したお店"></ul>
+        <section id="restaurant-map-view" aria-label="店舗地図" hidden>
+          <div class="map-toolbar">
+            <div class="map-legend" aria-label="地図の凡例">
+              <span class="map-visited">訪問済み</span>
+              <span class="map-wishlist">行きたい</span>
+            </div>
+            <button type="button" id="map-locate" class="secondary" disabled>現在地を表示</button>
+          </div>
+          <p id="map-result-count" class="map-note" role="status"></p>
+          <p id="map-status" class="map-note" role="status"></p>
+          <button type="button" id="map-retry" class="secondary" hidden>地図を再読み込み</button>
+          <div class="map-layout">
+            <div class="map-canvas-wrap">
+              <div id="restaurant-map" aria-label="店舗の位置"></div>
+              <p id="map-coordinate-attribution" hidden>
+                店舗座標：デジタル庁の<a href="https://www.digital.go.jp/policies/base_registry_address" target="_blank" rel="noopener noreferrer">アドレス・ベース・レジストリ</a>をもとにRestaurant Appが加工
+              </p>
+            </div>
+            <aside id="map-preview" aria-label="選択した店舗" hidden></aside>
+          </div>
+        </section>
       </section>
     </main>
 
@@ -207,6 +237,14 @@
             <label>営業時間<input name="hours" type="text"></label>
             <label>定休日<input name="holiday" type="text"></label>
             <label class="wide">住所<input name="address" type="text"></label>
+            <fieldset class="wide coordinate-fields" aria-describedby="coordinate-help">
+              <legend>地図上の座標</legend>
+              <p id="coordinate-help">緯度・経度を両方入力すると地図に表示されます。両方を空欄にして保存すると位置を消せます。手動の変更や削除は一括補完で上書きされません。</p>
+              <div>
+                <label>緯度<input name="latitude" type="number" min="-90" max="90" step="any"></label>
+                <label>経度<input name="longitude" type="number" min="-180" max="180" step="any"></label>
+              </div>
+            </fieldset>
             <label class="wide">食べログのURL<input name="tabelogUrl" type="url" placeholder="https://tabelog.com/..." inputmode="url"></label>
             <label class="wide">感想・メモ<textarea name="notes" rows="4"></textarea></label>
           </div>
@@ -291,6 +329,17 @@
           <p id="enrichment-result" role="status"></p>
           <ul id="enrichment-errors" class="error"></ul>
         </form>
+        <details class="coordinate-import">
+          <summary>確認済み座標の一括反映</summary>
+          <form id="coordinate-import-form">
+            <label>座標の確認結果JSON
+              <textarea id="coordinate-import-json" rows="5" spellcheck="false" required aria-describedby="coordinate-import-help"></textarea>
+            </label>
+            <p id="coordinate-import-help">確認結果の反映対象だけを取り込みます。住所が変わった店舗、座標が入力済みの店舗、手動で座標を削除した店舗は保留します。</p>
+            <div class="actions"><button type="submit" class="primary">確認済み座標を反映</button></div>
+            <p id="coordinate-import-status" role="status"></p>
+          </form>
+        </details>
       </div>
     </dialog>
 
