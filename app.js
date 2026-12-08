@@ -24,6 +24,7 @@ const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' 
 const visitPeriodLabels = { lunch: 'ランチ', dinner: 'ディナー', other: 'その他' };
 const date = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium' });
 const store = window.restaurantStore;
+const photos = window.restaurantPhotos;
 const storageError = byId('storage-error');
 const permissionError = byId('permission-error');
 const storageStatus = byId('storage-status');
@@ -39,6 +40,8 @@ let permissionRequest = 0;
 let canEdit = false;
 let loading = false;
 let loaded = false;
+
+class PhotoSaveError extends Error {}
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -80,6 +83,7 @@ function cardFor(restaurant) {
   const row = element('li');
   const card = element('article', undefined, 'card');
   row.append(card);
+  photos.addCover(card, restaurant);
   const header = element('header');
   const visited = restaurant.status === 'visited';
   header.append(
@@ -131,6 +135,7 @@ function cardFor(restaurant) {
     }
     card.append(details);
   }
+  photos.addGallery(card, restaurant);
 
   const footer = element('footer', undefined, 'card-footer');
   if (Number.isFinite(restaurant.createdAt)) footer.append(element('small', '登録 ' + date.format(restaurant.createdAt)));
@@ -226,6 +231,7 @@ function openEditor(restaurant = null) {
     }
     for (const input of sceneInputs) input.checked = restaurant.scenes?.includes(input.value) ?? false;
   }
+  photos.open(restaurant?.photoPaths);
   editor.showModal();
   nameInput.focus();
 }
@@ -240,15 +246,16 @@ function openDeleteDialog(restaurant) {
 
 async function persist(operation, applyResult, dialog, submitButton, error, progress, progressText) {
   saving = true;
-  const controls = [...dialog.querySelectorAll('button, input, select, textarea')];
+  const controls = [...dialog.querySelectorAll('button:enabled, input:enabled, select:enabled, textarea:enabled')];
   for (const control of controls) control.disabled = true;
   progress.textContent = progressText;
   progress.hidden = false;
   let changed;
   try {
     changed = await operation();
-  } catch {
-    const message = '変更を確認できませんでした。通信状況や編集権限を確認し、再操作の前にページを再読み込みしてください。';
+  } catch (failure) {
+    const message = failure instanceof PhotoSaveError ? failure.message
+      : '変更を確認できませんでした。通信状況や編集権限を確認し、再操作の前にページを再読み込みしてください。';
     if (dialog.open) {
       error.textContent = message;
       return;
@@ -274,6 +281,10 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!canEdit || saving) return;
   clearFormError();
+  if (photos.isProcessing()) {
+    formError.textContent = '写真のプレビューができてから保存してください。';
+    return;
+  }
   if (!nameInput.value.trim()) {
     showFieldError(nameInput, '店名を入力してください');
     return;
@@ -295,10 +306,34 @@ form.addEventListener('submit', async (event) => {
   }
   restaurant.scenes = data.getAll('scenes');
   const previous = editing;
+  const photoDraft = photos.changes();
+  const progress = byId('restaurant-progress');
+  const addOrReplace = (saved) => previous
+    ? restaurants.map((item) => item.id === saved.id ? saved : item) : [saved, ...restaurants];
   await persist(
-    () => previous ? store.update(previous, restaurant) : store.create(restaurant),
-    (saved) => previous ? restaurants.map((item) => item.id === saved.id ? saved : item) : [saved, ...restaurants],
-    editor, saveButton, formError, byId('restaurant-progress'), '保存中…',
+    async () => {
+      const saved = previous ? await store.update(previous, restaurant) : await store.create(restaurant);
+      saved.photoPaths = previous?.photoPaths ?? [];
+      if (photoDraft) {
+        try {
+          saved.photoPaths = await photos.save(saved.id, photoDraft, progress);
+        } catch {
+          restaurants = addOrReplace(saved);
+          editing = saved;
+          refreshOptions('area', areaFilter);
+          refreshOptions('genre', genreFilter);
+          render();
+          if (editor.open) {
+            byId('editor-title').textContent = 'お店を編集';
+            saveButton.textContent = '保存';
+            byId('restaurant-import').hidden = true;
+          }
+          throw new PhotoSaveError('店舗情報は保存しましたが、写真の保存を確認できませんでした。写真を確認して再試行してください。別の画面で写真を編集した場合は、一覧を再読み込みしてください。');
+        }
+      }
+      return saved;
+    },
+    addOrReplace, editor, saveButton, formError, progress, '保存中…',
   );
 });
 
@@ -312,7 +347,11 @@ deleteForm.addEventListener('submit', async (event) => {
   deleteError.textContent = '';
   const previous = deleting;
   await persist(
-    () => store.remove(previous),
+    async () => {
+      const id = await store.remove(previous);
+      void photos.cleanup();
+      return id;
+    },
     (id) => restaurants.filter((item) => item.id !== id),
     deleteDialog, deleteButton, deleteError, byId('delete-progress'), '削除中…',
   );
@@ -323,6 +362,7 @@ function setEditingAllowed(allowed) {
   if (canEdit === allowed) return;
   canEdit = allowed;
   addButton.hidden = !allowed;
+  if (allowed) void photos.cleanup();
   if (!allowed) {
     if (editor.open) editor.close();
     if (deleteDialog.open) deleteDialog.close();
@@ -355,6 +395,7 @@ window.addEventListener('restaurant-auth-change', async (event) => {
   }
 });
 byId('cancel-restaurant').addEventListener('click', () => editor.close());
+editor.addEventListener('close', photos.reset);
 form.addEventListener('input', (event) => {
   if (event.target === invalidField) clearFormError();
 });
@@ -379,7 +420,9 @@ async function loadRestaurants() {
   storageStatus.hidden = false;
   try {
     restaurants = await store.load();
+    await photos.load(restaurants);
     loaded = true;
+    if (canEdit) void photos.cleanup();
   } catch {
     storageError.textContent = 'お店を読み込めませんでした。通信環境を確認して、もう一度お試しください。';
     retryLoad.hidden = false;
@@ -396,3 +439,4 @@ async function loadRestaurants() {
 
 retryLoad.addEventListener('click', loadRestaurants);
 loadRestaurants();
+window.setInterval(() => { if (canEdit) void photos.cleanup(); }, 60000);

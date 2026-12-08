@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="styles.css">
     <script src="supabase-config.js" defer></script>
     <script src="storage.js" defer></script>
+    <script src="restaurant-photos.js" defer></script>
     <script src="app.js" defer></script>
     <script src="restaurant-import.js" defer></script>
     <script src="auth.js" defer></script>
@@ -79,6 +80,7 @@
         </div>
         <p id="storage-error" class="error" role="alert"></p>
         <p id="permission-error" class="error" role="alert"></p>
+        <p id="photo-cleanup-status" class="error" role="status"></p>
         <p id="storage-status" role="status"></p>
         <button type="button" id="retry-load" class="secondary" hidden>一覧を再読み込み</button>
         <div class="empty" id="empty-state" hidden>
@@ -190,6 +192,15 @@
           </div>
           <datalist id="area-options"></datalist>
           <datalist id="genre-options"></datalist>
+          <section class="photo-editor" aria-labelledby="photo-editor-title">
+            <h3 id="photo-editor-title">写真</h3>
+            <p>JPEG・PNG・WebPの写真を最大10枚、1枚20 MBまで選べます。先頭が代表写真になり、保存した写真は誰でも閲覧できます。</p>
+            <label>写真を選択
+              <input id="restaurant-photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled>
+            </label>
+            <p id="restaurant-photo-message" role="status"></p>
+            <ol id="restaurant-photo-preview" class="photo-preview" aria-label="写真のプレビューと並べ替え"></ol>
+          </section>
         </div>
         <div class="dialog-footer">
           <p id="restaurant-error" class="error" role="alert"></p>
@@ -199,6 +210,17 @@
             <button type="submit" id="save-restaurant" class="primary">登録</button>
           </div>
         </div>
+      </form>
+    </dialog>
+
+    <dialog id="restaurant-photo-viewer" class="photo-viewer" aria-labelledby="photo-viewer-title">
+      <form method="dialog">
+        <div class="dialog-heading"><h2 id="photo-viewer-title">店舗の写真</h2></div>
+        <div class="dialog-body">
+          <img id="photo-viewer-image" alt="" hidden>
+          <p id="photo-viewer-status" role="status"></p>
+        </div>
+        <div class="dialog-footer"><div class="actions"><button type="submit" class="secondary" autofocus>閉じる</button></div></div>
       </form>
     </dialog>
 
