@@ -68,22 +68,35 @@ window.restaurantStore = (() => {
     return rows[0];
   }
 
+  async function loadOwnRecords(id, columns) {
+    const supabase = await client();
+    const records = new Map();
+    let cursor;
+    while (true) {
+      const page = supabase.from('restaurant_user_records')
+        .select(columns).eq('user_id', id).order('restaurant_id').limit(100);
+      const rows = await result(cursor ? page.gt('restaurant_id', cursor) : page);
+      for (const row of rows) records.set(row.restaurant_id, row);
+      if (!rows.length) return records;
+      cursor = rows.at(-1).restaurant_id;
+    }
+  }
+
   return {
     changedFields,
 
     async ownRestaurantRecords(id) {
+      return await loadOwnRecords(id, 'restaurant_id,status,rating,notes,actual_cost,visit_period,visited_on,share_notes');
+    },
+
+    async conciergeOwnRatings(id) {
+      return await loadOwnRecords(id, 'restaurant_id,rating');
+    },
+
+    async conciergeSharedReviews(id) {
       const supabase = await client();
-      const records = new Map();
-      let cursor;
-      while (true) {
-        const page = supabase.from('restaurant_user_records')
-          .select('restaurant_id,status,rating,notes,actual_cost,visit_period,visited_on,share_notes')
-          .eq('user_id', id).order('restaurant_id').limit(100);
-        const rows = await result(cursor ? page.gt('restaurant_id', cursor) : page);
-        for (const row of rows) records.set(row.restaurant_id, row);
-        if (rows.length < 100) return records;
-        cursor = rows.at(-1).restaurant_id;
-      }
+      return await result(supabase.rpc('restaurant_shared_reviews', { p_id: id, p_offset: 0 })
+        .select('rating,notes,actual_cost,visit_period').limit(2));
     },
 
     async restaurantRatings(ids) {

@@ -319,6 +319,15 @@ input[type="checkbox"] { accent-color: var(--gold); width: 1rem; height: 1rem; m
 .review-visibility h3 { font-size: .95rem; margin-bottom: 5px; }
 .review-visibility p { font-size: .81rem; color: var(--muted); }
 .review-visibility p + p { margin-top: 6px; }
+.concierge-dialog { width: min(790px, calc(100% - 28px)); }
+.concierge-body { display: grid; gap: 14px; }
+.concierge-body fieldset { padding: 10px 12px 12px; }
+.concierge-disclosure { border-inline-start: 2px solid var(--gold); padding-inline-start: 10px; font-size: .84rem; }
+.concierge-link {
+  display: inline-flex; align-items: center; min-height: 44px; border: 1px solid #49443c;
+  border-radius: 7px; padding: 8px 14px; text-decoration: none; font-size: .9rem; font-weight: 650;
+}
+.concierge-dialog .dialog-footer .actions { justify-content: flex-start; }
 .detail-link { color: #e5ccb0; justify-self: start; }
 #enrichment-dialog[open] { display: flex; flex-direction: column; }
 #enrichment-dialog > .dialog-heading { flex: none; }

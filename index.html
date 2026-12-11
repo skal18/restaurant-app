@@ -19,6 +19,7 @@
     <script src="app.js" defer></script>
     <script src="restaurant-import.js" defer></script>
     <script src="restaurant-enrichment.js" defer></script>
+    <script src="restaurant-concierge.js" defer></script>
     <script src="auth.js" defer></script>
     <script src="pwa.js" defer></script>
   </head>
@@ -48,6 +49,7 @@
           <h1 id="page-title">わたしの<br>食べ歩き帳</h1>
           <p>訪れたお店と、次に行きたいお店を記録する。</p>
           <div class="intro-actions actions">
+            <button type="button" id="concierge-open" class="secondary" aria-haspopup="dialog">AIレストランコンシェルジュ</button>
             <button type="button" id="add-restaurant" class="primary" aria-haspopup="dialog" hidden><span aria-hidden="true">＋</span> お店を追加</button>
             <button type="button" id="enrichment-button" class="secondary" aria-haspopup="dialog" hidden>URLで仮登録・補完</button>
           </div>
@@ -144,6 +146,51 @@
         </section>
       </section>
     </main>
+
+    <dialog id="concierge-dialog" class="concierge-dialog" aria-labelledby="concierge-title">
+      <form id="concierge-form">
+        <div class="dialog-heading detail-heading">
+          <h2 id="concierge-title">AIレストランコンシェルジュ</h2>
+          <button type="button" id="concierge-close" class="secondary">閉じる</button>
+        </div>
+        <div class="dialog-body concierge-body">
+          <label>提案モード
+            <select name="mode">
+              <option value="registered">登録済みのお店から探す</option>
+              <option value="discover">新しいお店を開拓する</option>
+            </select>
+          </label>
+          <fieldset>
+            <legend>希望条件（すべて任意）</legend>
+            <div class="form-grid">
+              <label>エリア・最寄り駅<input name="location" maxlength="120" placeholder="例 中目黒駅"></label>
+              <label>一緒に行く相手
+                <select name="company"><option value="">指定なし</option><option>一人</option><option>友達</option><option>デート</option><option>家族</option></select>
+              </label>
+              <label>ランチ・ディナー
+                <select name="meal"><option value="">指定なし</option><option>ランチ</option><option>ディナー</option></select>
+              </label>
+              <label>一人あたりの予算上限（円）<input name="budget" type="number" min="0" max="2147483647" step="1" inputmode="numeric"></label>
+              <label>ジャンル<input name="genre" maxlength="120" placeholder="例 和食"></label>
+              <label class="wide">その他の希望<textarea name="other" rows="2" maxlength="500"></textarea></label>
+            </div>
+          </fieldset>
+          <div class="actions"><button id="concierge-generate" type="submit" class="primary">最新データで相談文を作成</button></div>
+          <p id="concierge-status" class="card-meta" role="status"></p>
+          <label>相談文
+            <textarea id="concierge-prompt" rows="9" maxlength="14000" spellcheck="false" disabled aria-describedby="concierge-disclosure"></textarea>
+          </label>
+          <p id="concierge-disclosure" class="concierge-disclosure">ChatGPTに貼り付けると、相談文の店舗情報・評価・閲覧できる共有レビューが外部サービスに渡ります。共有レビューの投稿者名は含めません。コピーする前に内容を確認・編集してください。</p>
+        </div>
+        <div class="dialog-footer">
+          <div class="actions">
+            <button type="button" id="concierge-copy" class="secondary" disabled>コピーのみ</button>
+            <a class="secondary concierge-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPTを開く</a>
+            <button type="button" id="concierge-copy-open" class="primary" disabled>コピーしてChatGPTを開く</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="login-dialog" class="compact-dialog" aria-labelledby="login-title">
       <form id="login-form" method="dialog">
