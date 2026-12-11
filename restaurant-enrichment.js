@@ -247,6 +247,7 @@
       return;
     }
     saving = true;
+    const aiAssisted = byId('enrichment-ai').checked;
     const actor = userId;
     const unlock = lockDialog();
     let applied = 0;
@@ -259,10 +260,13 @@
           const { id, url, patch } = readRow(row);
           if (userId !== actor || !canEdit) throw new Error('編集権限を確認できませんでした。');
           if (!Object.keys(patch).length) { skipped++; continue; }
-          if (await store.enrich(id, url, patch)) applied++;
+          if (await store.enrich(id, url, patch, aiAssisted)) applied++;
           else skipped++;
         } catch (error) {
-          errors.append(element('li', (index + 1) + '件目：' + (error.code ? errorText(error) : error.message)));
+          const message = aiAssisted && error?.code === 'PGRST202'
+            ? 'AI補完の履歴機能の設定が必要です。管理者に確認してください。'
+            : error.code ? errorText(error) : error.message;
+          errors.append(element('li', (index + 1) + '件目：' + message));
           failed++;
         }
       }

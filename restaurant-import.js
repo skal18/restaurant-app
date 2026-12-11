@@ -1,13 +1,16 @@
-(() => {
+const restaurantImport = (() => {
   const form = document.getElementById('restaurant-form');
   const jsonInput = document.getElementById('restaurant-json');
   const message = document.getElementById('import-message');
   const manualPrompt = document.getElementById('manual-import-prompt');
   const promptText = document.getElementById('import-prompt-text');
+  const ai = document.getElementById('restaurant-import-ai');
+  let appliedValues = new Map();
   const fields = {
     name: ['店名'],
     area: ['エリア'],
     genre: ['ジャンル'],
+    genreDetail: ['ジャンル詳細', 'genre_detail'],
     station: ['最寄り駅'],
     walk: ['徒歩時間', '駅からの徒歩時間'],
     lunch: ['ランチ予算'],
@@ -67,6 +70,7 @@
         input.value = value;
         input.dispatchEvent(new Event('input', { bubbles: true }));
       }
+      appliedValues = new Map(values.filter(([, value]) => value));
       message.textContent = 'フォームに反映しました。内容を確認してから登録してください。';
     } catch (error) {
       message.classList.add('error');
@@ -92,4 +96,12 @@
       message.textContent = '自動でコピーできませんでした。表示されたプロンプトを選択してコピーしてください。';
     }
   });
+  form.addEventListener('reset', () => { appliedValues.clear(); });
+  return {
+    aiFields() {
+      return ai.checked
+        ? [...appliedValues].filter(([key, value]) => value === form.elements.namedItem(key).value.trim()).map(([key]) => key)
+        : [];
+    },
+  };
 })();

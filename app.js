@@ -25,7 +25,7 @@ const sceneInputs = [...form.querySelectorAll('[name="scenes"]')];
 const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' });
 const visitPeriodLabels = { lunch: 'ランチ', dinner: 'ディナー', other: 'その他' };
 const date = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium' });
-const coordinateDate = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tokyo' });
+const localDateTime = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tokyo' });
 const store = window.restaurantStore;
 const photos = window.restaurantPhotos;
 const storageError = byId('storage-error');
@@ -52,16 +52,20 @@ function saveErrorMessage(failure) {
   const code = cause.code;
   console.warn('Supabase: 店舗または写真の保存を確認できませんでした。', { code, status: cause.status ?? cause.statusCode });
   if (failure instanceof PhotoSaveError) return failure.message;
+  if (code === 'PGRST202') return '店舗情報の保存機能の設定を確認してください。';
   if (code === 'PGRST204' || code === '42703') {
     if (/latitude|longitude/i.test(cause.message ?? '')) {
       return '座標の保存には、Supabaseで add_restaurant_coordinates.sql の適用が必要です。';
     }
-    return 'Supabaseに保存先の項目が見つかりません。実績額や利用時間帯を変更した場合は add_visit_details.sql の適用を確認してください。';
+    return 'Supabaseに店舗情報の保存先の項目が見つかりません。データベースの設定を確認してください。';
   }
   if (code === 'RESTAURANT_NOT_CHANGED' || code === '42501') {
     return '店舗を変更できませんでした。編集権限を確認し、一覧を再読み込みしてからもう一度お試しください。';
   }
   if (code === '23505') return '同じ食べログの店舗URLがすでに登録されています。';
+  if ((code === '23503' || code === '23001') && cause.message?.includes('restaurant_user_records_restaurant_fk')) {
+    return 'この店舗には利用者の記録が残っているため、店舗を削除できません。';
+  }
   if (code === '22P02' || code === '23514') {
     return '入力内容がSupabaseの項目の形式や範囲に合いません。変更した項目を確認してください。';
   }
@@ -115,10 +119,8 @@ function needsEnrichment(restaurant) {
 function restaurantFacts(restaurant) {
   return [
     ['駅から', restaurant.walk == null ? null : '徒歩' + restaurant.walk + '分'],
-    ['ランチ予算', restaurant.lunch == null ? null : yen.format(restaurant.lunch)],
-    ['ディナー予算', restaurant.dinner == null ? null : yen.format(restaurant.dinner)],
-    ['実際の金額（1人）', restaurant.actualCost == null ? null : yen.format(restaurant.actualCost)],
-    ['利用時間帯', visitPeriodLabels[restaurant.visitPeriod]],
+    ['ランチ参考予算', restaurant.lunch == null ? null : yen.format(restaurant.lunch)],
+    ['ディナー参考予算', restaurant.dinner == null ? null : yen.format(restaurant.dinner)],
   ];
 }
 
@@ -133,21 +135,8 @@ function restaurantLocation(restaurant) {
   return [restaurant.area, restaurant.station].filter(Boolean).join('  ·  ');
 }
 
-function addPersonalRating(titleRow, rating) {
-  if (rating == null) return;
-  const score = rating.toFixed(1);
-  const display = element('span', undefined, 'personal-rating');
-  display.setAttribute('role', 'img');
-  display.setAttribute('aria-label', '自分の評価 ' + score + ' 点');
-  display.append(element('span', '★', 'rating-star'), element('span', score));
-  titleRow.append(display);
-}
-
 function openRestaurantDetails(restaurant) {
   byId('restaurant-details-title').textContent = restaurantTitle(restaurant);
-  const titleRow = byId('restaurant-details-title-row');
-  titleRow.querySelector('.personal-rating')?.remove();
-  addPersonalRating(titleRow, restaurant.rating);
   const body = byId('restaurant-details-body');
   body.replaceChildren();
   photos.addGallery(body, restaurant);
@@ -169,7 +158,13 @@ function openRestaurantDetails(restaurant) {
     residence_number_reference_point: '住居番号の参照点',
     manual_unspecified: '精度未指定',
   }[restaurant.coordinatePrecision];
+  const activity = restaurant.activity;
+  const editedAt = Date.parse(activity?.edited_at);
   const details = facts([
+    ['登録者', activity?.creator_name ?? (activity?.creator_recorded ? '表示名未設定' : '記録なし')],
+    ['登録日時（日本時間）', Number.isFinite(restaurant.createdAt) ? localDateTime.format(restaurant.createdAt) : null],
+    ['最終編集者', activity?.editor_name ?? (activity?.editor_recorded ? '表示名未設定' : '記録なし')],
+    ['最終編集日時（日本時間）', Number.isFinite(editedAt) ? localDateTime.format(editedAt) : null],
     ...restaurantFacts(restaurant),
     ['ジャンル詳細', restaurant.genreDetail],
     ['賑やかさ', restaurant.noise ? restaurant.noise + ' / 5' : null],
@@ -179,18 +174,11 @@ function openRestaurantDetails(restaurant) {
     ['座標の取得元', abrPoint ? 'アドレス・ベース・レジストリ（デジタル庁）' : restaurant.coordinateSource === 'manual' ? '手動入力' : null],
     ['座標の精度', coordinatePrecision],
     [restaurant.coordinateSource === 'manual' ? '座標の手動更新日時（日本時間）' : '座標の取得日時（日本時間）',
-      Number.isFinite(acquiredAt) ? coordinateDate.format(acquiredAt) : null],
+      Number.isFinite(acquiredAt) ? localDateTime.format(acquiredAt) : null],
     ['元の予算', formatImportedDetail(restaurant.museDetails?.budget)],
     ['おすすめ料理', formatImportedDetail(restaurant.museDetails?.recommended)],
-    ['再訪', formatImportedDetail(restaurant.museDetails?.revisit)],
-    ['訪問日', formatImportedDetail(restaurant.museDetails?.visitDate)],
   ]);
   if (details.childElementCount) body.append(details);
-  if (restaurant.notes) {
-    const note = element('section', undefined, 'detail-notes');
-    note.append(element('h3', '感想・メモ'), element('p', restaurant.notes, 'notes'));
-    body.append(note);
-  }
   const url = safeUrl(restaurant.tabelogUrl);
   if (url) {
     const link = element('a', '食べログで見る ↗', 'detail-link');
@@ -199,6 +187,8 @@ function openRestaurantDetails(restaurant) {
     link.rel = 'noopener noreferrer';
     body.append(link);
   }
+  restaurantHistory.reset(restaurant.id);
+  restaurantReviews.openDetails(restaurant.id);
   byId('restaurant-details').showModal();
 }
 
@@ -208,17 +198,18 @@ function cardFor(restaurant) {
   row.append(card);
   const showDetails = () => openRestaurantDetails(restaurant);
   const cover = element('button', undefined, 'card-cover');
-  const visited = restaurant.status === 'visited';
-  const status = visited ? '訪問済み' : '行きたい';
+  const record = restaurantReviews.record(restaurant.id);
+  const visited = record?.status === 'visited';
+  const status = record ? (visited ? '訪問済み' : '行きたい') : '';
   const title = restaurantTitle(restaurant);
   const incomplete = needsEnrichment(restaurant);
   cover.type = 'button';
-  cover.setAttribute('aria-label', title + 'の店舗詳細、' + status + (incomplete ? '、未補完' : ''));
+  cover.setAttribute('aria-label', [title + 'の店舗詳細', status, incomplete ? '未補完' : ''].filter(Boolean).join('、'));
   cover.setAttribute('aria-haspopup', 'dialog');
   cover.addEventListener('click', showDetails);
   photos.addCover(cover, restaurant);
   const badges = element('span', undefined, 'card-flags');
-  badges.append(element('span', status, visited ? 'badge visited' : 'badge'));
+  if (status) badges.append(element('span', status, visited ? 'badge visited' : 'badge'));
   if (incomplete) badges.append(element('span', '未補完', 'badge incomplete-tag'));
   cover.append(badges);
   card.append(cover);
@@ -227,10 +218,12 @@ function cardFor(restaurant) {
   const header = element('header');
   const titleRow = element('div', undefined, 'restaurant-title-row');
   titleRow.append(element('h3', title));
-  addPersonalRating(titleRow, restaurant.rating);
+  restaurantReviews.addRating(titleRow, restaurant.id);
   header.append(titleRow);
   const location = restaurantLocation(restaurant);
   if (location) header.append(element('p', location, 'card-meta'));
+  const average = restaurantReviews.averageLabel(restaurant.id);
+  if (userId && average) header.append(element('p', average, 'card-meta'));
   content.append(header);
   const tags = restaurantTags(restaurant);
   if (tags.childElementCount) content.append(tags);
@@ -242,6 +235,9 @@ function cardFor(restaurant) {
   const attribution = element('div', undefined, 'card-attribution');
   if (restaurant.tabelogRating != null) attribution.append(element('small', '食べログ ' + restaurant.tabelogRating.toFixed(2), 'tabelog-rating'));
   if (Number.isFinite(restaurant.createdAt)) attribution.append(element('small', '登録 ' + date.format(restaurant.createdAt), 'card-registered'));
+  if (restaurant.activity?.creator_name) {
+    attribution.append(element('small', '登録者 ' + restaurant.activity.creator_name, 'card-registered'));
+  }
   if (attribution.childElementCount) footer.append(attribution);
   const detailsButton = element('button', '店舗詳細', 'card-detail-link');
   detailsButton.type = 'button';
@@ -281,26 +277,28 @@ function render() {
   const shown = restaurants.filter((restaurant) => {
     const incomplete = needsEnrichment(restaurant);
     const price = restaurant[budgetType.value];
+    const record = restaurantReviews.record(restaurant.id);
     return (normalizeName(restaurantTitle(restaurant)).includes(name)
       || (incomplete && normalizeName(restaurant.tabelogUrl).includes(name)))
       && (!areaFilter.value || restaurant.area === areaFilter.value)
       && (!genreFilter.value || restaurant.genre === genreFilter.value)
       && (!sceneFilter.value || restaurant.scenes?.includes(sceneFilter.value))
-      && (!statusFilter.value || (restaurant.status ?? 'wishlist') === statusFilter.value)
+      && (!statusFilter.value || record?.status === statusFilter.value)
       && (!enrichmentFilter.checked || incomplete)
       && (Number.isNaN(limit) || (price != null && price <= limit))
-      && (Number.isNaN(actualLimit) || (restaurant.actualCost != null && restaurant.actualCost <= actualLimit));
+      && (Number.isNaN(actualLimit) || (record?.actual_cost != null && record.actual_cost <= actualLimit));
   });
 
   const newestFirst = (a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0);
   const order = {
     newest: newestFirst,
     oldest: (a, b) => newestFirst(b, a),
-    rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1) || newestFirst(a, b),
+    rating: (a, b) => (restaurantReviews.record(b.id)?.rating ?? -1) - (restaurantReviews.record(a.id)?.rating ?? -1) || newestFirst(a, b),
+    'average-rating': (a, b) => restaurantReviews.average(b.id) - restaurantReviews.average(a.id) || newestFirst(a, b),
     lunch: (a, b) => (a.lunch ?? Infinity) - (b.lunch ?? Infinity) || newestFirst(a, b),
     dinner: (a, b) => (a.dinner ?? Infinity) - (b.dinner ?? Infinity) || newestFirst(a, b),
-    'actual-low': (a, b) => (a.actualCost ?? Infinity) - (b.actualCost ?? Infinity) || newestFirst(a, b),
-    'actual-high': (a, b) => (b.actualCost ?? -Infinity) - (a.actualCost ?? -Infinity) || newestFirst(a, b),
+    'actual-low': (a, b) => (restaurantReviews.record(a.id)?.actual_cost ?? Infinity) - (restaurantReviews.record(b.id)?.actual_cost ?? Infinity) || newestFirst(a, b),
+    'actual-high': (a, b) => (restaurantReviews.record(b.id)?.actual_cost ?? -Infinity) - (restaurantReviews.record(a.id)?.actual_cost ?? -Infinity) || newestFirst(a, b),
   };
   shown.sort(order[sort.value]);
   list.replaceChildren(...shown.map(cardFor));
@@ -414,7 +412,7 @@ form.addEventListener('submit', async (event) => {
   }
   const data = new FormData(form);
   const restaurant = Object.fromEntries([...data].map(([key, value]) => [key, value.trim()]));
-  for (const field of ['rating', 'tabelogRating', 'walk', 'lunch', 'dinner', 'noise', 'actualCost', 'latitude', 'longitude']) {
+  for (const field of ['tabelogRating', 'walk', 'lunch', 'dinner', 'noise', 'latitude', 'longitude']) {
     restaurant[field] = restaurant[field] === '' ? null : Number(restaurant[field]);
   }
   restaurant.scenes = data.getAll('scenes');
@@ -439,18 +437,21 @@ form.addEventListener('submit', async (event) => {
     return;
   }
   const photoDraft = photos.changes();
+  const aiFields = previous ? [] : restaurantImport.aiFields();
   const progress = byId('restaurant-progress');
   const addOrReplace = (saved) => previous
     ? restaurants.map((item) => item.id === saved.id ? saved : item) : [saved, ...restaurants];
   await persist(
     async () => {
-      const saved = !previous ? await store.create(restaurant)
+      const saved = !previous ? await store.create(restaurant, aiFields)
         : changed.size ? await store.update(previous, restaurant) : { ...previous };
       saved.photoPaths = previous?.photoPaths ?? [];
+      saved.activity = previous?.activity ?? null;
       if (photoDraft) {
         try {
           saved.photoPaths = await photos.save(saved.id, photoDraft, progress);
         } catch (failure) {
+          await store.loadActivity([saved]);
           restaurants = addOrReplace(saved);
           editing = saved;
           refreshOptions('area', areaFilter);
@@ -466,6 +467,7 @@ form.addEventListener('submit', async (event) => {
           throw new PhotoSaveError(message + '写真を確認して再試行してください。別の画面で写真を編集した場合は、一覧を再読み込みしてください。', { cause: failure });
         }
       }
+      await store.loadActivity([saved]);
       return saved;
     },
     addOrReplace, editor, saveButton, formError, progress, '保存中…',
@@ -496,6 +498,7 @@ addButton.addEventListener('click', () => openEditor());
 function setEditingAllowed(allowed) {
   if (canEdit === allowed) return;
   canEdit = allowed;
+  restaurantHistory.updateAccess();
   addButton.hidden = !allowed;
   enrichmentButton.hidden = !allowed;
   if (allowed) void photos.cleanup();
@@ -511,6 +514,7 @@ function setEditingAllowed(allowed) {
 window.addEventListener('restaurant-auth-change', async (event) => {
   if (userId !== event.detail) {
     userId = event.detail;
+    restaurantReviews.setAccount(userId);
     setEditingAllowed(false);
   }
   const request = ++permissionRequest;
@@ -571,8 +575,9 @@ async function loadRestaurants() {
   window.dispatchEvent(new Event('restaurant-state-change'));
   try {
     restaurants = await store.load();
-    await photos.load(restaurants);
+    await Promise.all([photos.load(restaurants), store.loadActivity(restaurants)]);
     loaded = true;
+    void restaurantReviews.loadRatings(restaurants.map(({ id }) => id));
     if (canEdit) void photos.cleanup();
   } catch {
     storageError.textContent = 'お店を読み込めませんでした。通信環境を確認して、もう一度お試しください。';
@@ -591,5 +596,10 @@ async function loadRestaurants() {
 }
 
 retryLoad.addEventListener('click', loadRestaurants);
+window.addEventListener('restaurant-profile-change', async () => {
+  const current = restaurants;
+  await store.loadActivity(current);
+  if (current === restaurants) render();
+});
 loadRestaurants();
 window.setInterval(() => { if (canEdit) void photos.cleanup(); }, 60000);
