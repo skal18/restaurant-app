@@ -147,6 +147,10 @@
       </section>
     </main>
 
+    <footer class="site-footer">
+      <div class="shell"><a href="privacy.html">プライバシーとセキュリティ</a></div>
+    </footer>
+
     <dialog id="concierge-dialog" class="concierge-dialog" aria-labelledby="concierge-title">
       <form id="concierge-form">
         <div class="dialog-heading detail-heading">
@@ -213,6 +217,7 @@
           <label>パスワード
             <input name="password" type="password" autocomplete="current-password" required>
           </label>
+          <a class="privacy-dialog-link" href="privacy.html">プライバシーとセキュリティ</a>
         </div>
         <div class="dialog-footer">
           <p id="login-error" class="error" role="alert"></p>
@@ -230,6 +235,7 @@
         <div class="dialog-body login-fields">
           <label>表示名<input id="profile-name" type="text" maxlength="40" required aria-describedby="profile-help"></label>
           <p id="profile-help">表示名は店舗の登録者・編集者として公開されます。</p>
+          <a class="privacy-dialog-link" href="privacy.html">プライバシーとセキュリティ</a>
         </div>
         <div class="dialog-footer">
           <p id="profile-status" role="status"></p>

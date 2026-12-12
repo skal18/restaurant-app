@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#121212">
+    <title>プライバシーとセキュリティ | わたしの食べ歩き帳</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/restaurant-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="icons/restaurant-180.png">
+    <link rel="stylesheet" href="styles.css">
+    <script src="pwa.js" defer></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="shell masthead-inner">
+        <a class="wordmark" href="./">Restaurant App</a>
+        <a class="privacy-back" href="./">トップへ戻る</a>
+      </div>
+    </header>
+    <main class="shell privacy-page">
+      <header class="privacy-heading">
+        <h1>プライバシーとセキュリティ</h1>
+        <p>最終更新日 <time datetime="2026-12-12">2026年12月12日</time></p>
+      </header>
+
+      <nav class="privacy-nav" aria-label="このページの目次">
+        <a href="#about">サービスについて</a>
+        <a href="#authentication">ログインと認証</a>
+        <a href="#services">外部サービス</a>
+        <a href="#visibility">データの公開範囲</a>
+        <a href="#ai">AI機能</a>
+        <a href="#security">セキュリティ対策</a>
+        <a href="#administrator">管理者の権限</a>
+        <a href="#deletion">データの削除</a>
+        <a href="#limitations">注意事項</a>
+      </nav>
+
+      <section class="privacy-section" id="about">
+        <h2>サービスについて</h2>
+        <p>「わたしの食べ歩き帳」は、飲食店の情報や訪問時の記録を保存し、店舗情報や一部の評価を共有するための個人開発サービスです。店舗の共通情報はログインせずに閲覧できます。</p>
+      </section>
+
+      <section class="privacy-section" id="authentication">
+        <h2>ログインと認証</h2>
+        <p>ログインにはSupabase Authを使います。入力したメールアドレスとパスワードは認証のためにSupabaseへ送信されます。Supabaseはパスワードをbcryptでハッシュ化して保存するため、管理者が保存データから元のパスワードを直接確認することはできません。ブラウザにはログインを維持するためのセッション情報が保存されます。</p>
+        <p>アカウントは招待制です。ログインした利用者は自分の個人記録を管理できます。共通の店舗情報や写真の追加・編集・削除には、管理者が付与する別の編集権限が必要です。他のサービスと異なるパスワードを使用してください。</p>
+        <p><a href="https://supabase.com/docs/guides/auth/password-security">Supabaseのパスワード保護</a></p>
+      </section>
+
+      <section class="privacy-section" id="services">
+        <h2>利用している外部サービス</h2>
+        <dl class="privacy-services">
+          <div>
+            <dt>GitHub Pages</dt>
+            <dd>サイトの画面とプログラムを配信します。GitHubはセキュリティ目的で訪問者のIPアドレスを記録します。</dd>
+            <dd><a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">GitHub Pages</a> · <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHubのプライバシー声明</a></dd>
+          </div>
+          <div>
+            <dt>Supabase</dt>
+            <dd>Authはメールアドレスとパスワードによる認証、Databaseは店舗情報・個人記録・プロフィール・編集履歴の保存、Storageはアップロードした店舗写真の保存に使います。Edge Functionsはログインを確認し、本日の利用回数を管理してGeminiへ通信します。</dd>
+            <dd><a href="https://supabase.com/docs/guides/auth">Auth</a> · <a href="https://supabase.com/docs/guides/database/overview">Database</a> · <a href="https://supabase.com/docs/guides/storage">Storage</a> · <a href="https://supabase.com/docs/guides/functions">Edge Functions</a> · <a href="https://supabase.com/privacy">Supabaseのプライバシーポリシー</a></dd>
+          </div>
+          <div>
+            <dt>Google Gemini API</dt>
+            <dd>登録済みの店舗から候補を提案します。利用者が同意して提案を実行したときの送信内容は「AI機能」に記載しています。</dd>
+            <dd><a href="https://aistudio.google.com/docs">Gemini API</a> · <a href="https://aistudio.google.com/docs/terms">APIの利用条件</a> · <a href="https://policies.google.com/privacy?hl=ja">Googleのプライバシーポリシー</a></dd>
+          </div>
+          <div>
+            <dt>OpenFreeMapとMapLibre</dt>
+            <dd>地図を表示すると、ブラウザ上で動くMapLibreがOpenFreeMapに表示範囲の地図データをリクエストします。現在地は「現在地」ボタンで許可した場合に取得し、画面内の地図表示と距離の計算に使います。アプリのデータベースへの現在地の保存はありません。現在地へ地図を移動すると、その範囲の地図データがリクエストされます。</dd>
+            <dd><a href="https://maplibre.org/">MapLibre</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openfreemap.org/privacy/">OpenFreeMapのプライバシーポリシー</a></dd>
+          </div>
+          <div>
+            <dt>デジタル庁アドレス・ベース・レジストリ</dt>
+            <dd>公開データを事前に照合・加工し、一部の店舗のおおよその座標に利用しています。閲覧時に、この仕組みから利用者情報や店舗の住所をデジタル庁へ送信することはありません。</dd>
+            <dd><a href="https://www.digital.go.jp/policies/base_registry_address">公開データの案内</a> · <a href="https://www.digital.go.jp/policies/base_registry_address_tos">利用規約</a></dd>
+          </div>
+          <div>
+            <dt>ChatGPT</dt>
+            <dd>店舗情報の補完に使う資料の作成と、任意の外部AI相談に利用できます。いずれも利用者がChatGPTに貼り付けて使う方式です。</dd>
+            <dd><a href="https://chatgpt.com/">ChatGPT</a> · <a href="https://openai.com/policies/privacy-policy/">OpenAIのプライバシーポリシー</a></dd>
+          </div>
+          <div>
+            <dt>ライブラリ配信・外部リンク</dt>
+            <dd>SupabaseのライブラリをjsDelivrから、MapLibreを地図表示時にUNPKGから読み込みます。配信元にはブラウザからのファイル取得リクエストが届きます。食べログやGoogleマップのリンクを開くと各サイトに移動し、Googleマップの経路リンクには目的地として店舗の座標が含まれます。</dd>
+            <dd><a href="https://www.jsdelivr.com/">jsDelivr</a> · <a href="https://unpkg.com/">UNPKG</a> · <a href="https://tabelog.com/">食べログ</a> · <a href="https://www.google.com/maps/">Googleマップ</a></dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="privacy-section" id="visibility">
+        <h2>データの公開範囲</h2>
+        <p id="visibility-help">「ログイン済み（他の人）」は、他人の記録を閲覧する場合です。管理者の列は、管理用の権限で閲覧できる範囲です。狭い画面では表を横にスクロールできます。</p>
+        <div class="privacy-table" role="region" aria-labelledby="visibility-caption" aria-describedby="visibility-help" tabindex="0">
+          <table>
+            <caption id="visibility-caption">情報ごとの閲覧範囲</caption>
+            <thead>
+              <tr><th scope="col">情報</th><th scope="col">未ログイン</th><th scope="col">ログイン済み（他の人）</th><th scope="col">記録の本人</th><th scope="col">サイト管理者</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">店舗の共通情報・写真</th><td>閲覧可</td><td>閲覧可</td><td>閲覧可</td><td>閲覧可</td></tr>
+              <tr><th scope="row">平均評価・評価人数</th><td>閲覧可</td><td>閲覧可</td><td>閲覧可</td><td>閲覧可</td></tr>
+              <tr><th scope="row">個別の星評価</th><td>閲覧不可</td><td>閲覧可</td><td>閲覧可</td><td>閲覧可</td></tr>
+              <tr><th scope="row">実際の支払額・利用時間帯</th><td>閲覧不可</td><td>支払額が入力されていれば閲覧可</td><td>閲覧可</td><td>閲覧可</td></tr>
+              <tr><th scope="row">共有された感想</th><td>閲覧不可</td><td>閲覧可</td><td>閲覧可</td><td>閲覧可</td></tr>
+              <tr><th scope="row">非公開の感想</th><td>閲覧不可</td><td>閲覧不可</td><td>閲覧可</td><td>管理用の権限で閲覧可</td></tr>
+              <tr><th scope="row">訪問日・訪問状況</th><td>閲覧不可</td><td>閲覧不可</td><td>閲覧可</td><td>管理用の権限で閲覧可</td></tr>
+              <tr><th scope="row">メールアドレス</th><td>閲覧不可</td><td>閲覧不可</td><td>本人の認証情報</td><td>認証の管理画面で確認可</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>共有レビューの画面では、登録済みの表示名が個別の評価・実費・共有された感想に添えられます。店舗の登録者・編集者の表示名は店舗情報として公開されます。評価者が1人の場合も、平均評価と評価人数は表示されます。</p>
+      </section>
+
+      <section class="privacy-section" id="ai">
+        <h2>AI機能</h2>
+        <h3>アプリ内の提案（Gemini）</h3>
+        <p>同意して提案を実行すると、希望条件と登録済みの候補店舗の共通情報をGeminiに送ります。匿名化した平均評価・評価人数、食べログ評価、ログイン利用者に共有された実費の範囲と件数（利用時間帯ごとの集計）も含みます。店舗の照合には、その相談に限った候補番号を使います。</p>
+        <p>感想（共有・非公開とも）、訪問日・訪問状況、表示名、メールアドレス、ユーザーUUID、写真は、アプリが送信する項目に含めません。無料APIへの入力と回答は、Googleのサービス改善や人による確認に使われる場合があります。</p>
+        <h3>外部での相談と店舗情報の補完（ChatGPT）</h3>
+        <p>外部相談は、アプリで相談文を確認・編集し、コピーした内容を利用者がChatGPTに貼り付けると送信されます。相談文には希望条件、店舗情報、自分の星評価、平均評価、閲覧できる共有感想・実費などが含まれる場合があります。共有レビューの投稿者名は相談文に含めません。</p>
+        <p>店舗の補完には、店舗のIDと食べログURLを含む書き出しをChatGPTに渡すか、食べログURLをもとに補完用のJSONの作成を依頼できます。回答は利用者がアプリに貼り付け、内容を確認して反映します。</p>
+        <p class="privacy-note">希望欄、感想、相談文などの自由入力欄には、氏名・連絡先・自宅の住所などの個人情報や、公開したくない情報を入力しないでください。外部に貼り付ける前に内容を確認してください。</p>
+      </section>
+
+      <section class="privacy-section" id="security">
+        <h2>セキュリティ対策</h2>
+        <ul>
+          <li>公開サイト、Supabase、Geminiへの通信にHTTPSを使用します。</li>
+          <li>Supabaseの行レベルセキュリティ（RLS）と公開用の読み取り処理で、店舗・写真・個人記録にアクセスできる範囲を制御します。</li>
+          <li>GeminiのAPIキーはSupabase Edge Functionsのサーバー側で管理します。</li>
+          <li>アプリ内のAI提案はログイン利用者に限り、1人1日10回・サイト全体で1日30回を上限としてサーバー側で数えます。</li>
+          <li>共通の店舗情報や写真を変更できるアカウントを管理者が指定します。個人記録の編集・削除は記録の本人に限ります。</li>
+        </ul>
+      </section>
+
+      <section class="privacy-section" id="administrator">
+        <h2>管理者の権限</h2>
+        <p>サイト管理者は、Supabaseの管理用の権限で、アカウントのメールアドレスやデータベース内の個人記録を技術的に閲覧できます。感想を非公開にする設定は、一般利用者への公開を制限するためのものです。店舗情報の編集権限だけで、他の利用者の非公開記録を閲覧できるようにはなりません。</p>
+      </section>
+
+      <section class="privacy-section" id="deletion">
+        <h2>データの削除</h2>
+        <p>個人記録は、ログイン後に店舗詳細の「記録を削除」から店舗ごとに削除できます。アカウントの削除、一括での削除、ログインできない場合の削除は、招待を受けた際の連絡手段で管理者にご連絡ください。招待の連絡が見つからない場合は、招待を取り次いだ方に管理者への連絡を依頼してください。パスワードは連絡に含めないでください。</p>
+        <p>アカウントを削除すると、紐づく現行の個人記録とプロフィールもデータベースから削除されます。削除前に取得したバックアップ、旧データ移行時に管理者用に退避した記録、既存の店舗編集履歴は、通常の削除操作とは別に残る場合があります。過去の店舗編集履歴に含まれる旧個人項目は、編集者向けの履歴画面で伏せています。バックアップや履歴の保管期間と削除可否は、対象を確認した上で管理者が案内します。</p>
+      </section>
+
+      <section class="privacy-section" id="limitations">
+        <h2>注意事項</h2>
+        <p>本サービスは個人開発で、第三者による本格的なセキュリティ監査は実施していません。完全な安全性を保証するものではありません。</p>
+      </section>
+    </main>
+  </body>
+</html>

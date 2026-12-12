@@ -22,6 +22,35 @@ a { color: inherit; text-underline-offset: .25em; }
 .shell { width: min(1360px, calc(100% - 96px)); margin-inline: auto; }
 
 .masthead { border-bottom: 1px solid var(--line); }
+.site-footer { border-top: 1px solid var(--line); padding-block: 1rem; }
+.site-footer a, .privacy-back, .privacy-dialog-link, .privacy-page a { color: var(--gold); }
+.site-footer a, .privacy-dialog-link { display: inline-flex; align-items: center; min-height: 44px; font-size: .88rem; }
+.privacy-back { display: inline-flex; align-items: center; min-height: 44px; font-size: .88rem; white-space: nowrap; }
+.privacy-page { width: min(62rem, calc(100% - 32px)); padding-block: clamp(32px, 6vw, 72px); }
+.privacy-heading { padding-block-end: 20px; border-bottom: 1px solid var(--line); }
+.privacy-heading h1 { font-size: clamp(1.9rem, 5vw, 3.65rem); line-height: 1.25; }
+.privacy-heading p { color: var(--muted); font-size: .88rem; margin-block-start: 14px; }
+.privacy-nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; padding-block: 12px; }
+.privacy-nav a { display: inline-flex; align-items: center; min-height: 44px; font-size: .88rem; }
+.privacy-section { min-width: 0; margin-block-start: 18px; padding: clamp(15px, 3vw, 30px); background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.privacy-section h2 { font: 600 clamp(1.25rem, 3vw, 1.8rem)/1.4 var(--serif); }
+.privacy-section h3 { margin-block-start: 20px; font-size: 1rem; }
+.privacy-section p, .privacy-section ul { margin-block: 12px 0; }
+.privacy-section ul { padding-inline-start: 1.3rem; }
+.privacy-section li + li { margin-block-start: 6px; }
+.privacy-services { margin-block: 8px 0; }
+.privacy-services > div { padding-block: 14px; border-bottom: 1px solid var(--line); }
+.privacy-services > div:last-child { border-bottom: 0; padding-block-end: 0; }
+.privacy-services dt { font-weight: 700; }
+.privacy-services dd { margin: 5px 0 0; overflow-wrap: anywhere; }
+.privacy-services dd:last-child { font-size: .88rem; }
+.privacy-table { max-width: 100%; overflow-x: auto; margin-block: 14px; }
+.privacy-table table { border-collapse: collapse; width: 100%; min-width: 34rem; font-size: .85rem; }
+.privacy-table caption { text-align: start; margin-block-end: 8px; color: var(--muted); }
+.privacy-table th, .privacy-table td { padding: 9px 10px; border: 1px solid var(--line); text-align: start; vertical-align: top; }
+.privacy-table th { background: var(--field); }
+.privacy-table thead th { color: var(--gold); }
+.privacy-note { border-inline-start: 2px solid var(--gold); padding-inline-start: 12px; }
 .masthead-inner { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .wordmark {
   color: var(--ink); font: 500 clamp(1.2rem, 2.6vw, 1.7rem)/1.12 Georgia, serif;
