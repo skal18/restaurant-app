@@ -1,4 +1,5 @@
 const model = 'gemini-3.1-flash-lite';
+const maxGeminiRequestBytes = 14000;
 const columns = 'id,name,area,genre,genre_detail,station,walk,lunch,dinner,noise,scenes,hours,holiday,tabelog_rating';
 const scenes = ['一人', '友達', 'デート', '家族'];
 const meals = ['ランチ', 'ディナー'];
@@ -10,8 +11,8 @@ const cors = {
   'Cache-Control': 'no-store',
 };
 
-function reply(body, status = 200) {
-  return Response.json(body, { status, headers: cors });
+function reply(body, status = 200, headers = {}) {
+  return Response.json(body, { status, headers: { ...cors, ...headers } });
 }
 
 function clean(value, limit) {
@@ -142,6 +143,24 @@ const instructions = [
   '条件に合う店舗がない場合は空配列を返す。不明な情報を推測しない。',
 ].join('\n');
 
+function geminiBody(turns, candidates) {
+  // Number candidates locally so no account or database UUID goes to Google.
+  const input = { turns, listedRestaurants: candidates.map(({ restaurant }, index) => ({ restaurantId: index + 1, ...restaurant })) };
+  return JSON.stringify({
+    systemInstruction: { parts: [{ text: instructions }] },
+    contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
+    generationConfig: {
+      maxOutputTokens: 1200, thinkingConfig: { thinkingLevel: 'MINIMAL' },
+      responseMimeType: 'application/json',
+      responseJsonSchema: { type: 'object', required: ['recommendations'], properties: {
+        recommendations: { type: 'array', maxItems: 3, items: { type: 'object', required: ['restaurantId', 'reason', 'match'],
+          properties: { restaurantId: { type: 'integer' }, reason: { type: 'string' },
+            match: { type: 'string', enum: matchLevels } } } },
+      } },
+    },
+  });
+}
+
 function recommendations(raw, candidates) {
   if (!Array.isArray(raw?.recommendations)) throw new Error('invalid output');
   const used = new Set();
@@ -170,8 +189,8 @@ export function createHandler(config, requestFetch = fetch) {
     const anon = config('SUPABASE_ANON_KEY');
     const service = config('SUPABASE_SERVICE_ROLE_KEY');
     const key = config('GEMINI_API_KEY');
-    const userLimit = limit(config, 'GEMINI_USER_DAILY_LIMIT', 10);
-    const totalLimit = limit(config, 'GEMINI_TOTAL_DAILY_LIMIT', 30);
+    const userLimit = limit(config, 'GEMINI_USER_DAILY_LIMIT', 50);
+    const totalLimit = limit(config, 'GEMINI_TOTAL_DAILY_LIMIT', 300);
     const database = (path, body, admin = false) => requestFetch(url + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers: { apikey: admin ? service : anon, Authorization: admin ? 'Bearer ' + service : authorization,
@@ -199,32 +218,27 @@ export function createHandler(config, requestFetch = fetch) {
       };
       const candidates = await shortlist(api, turns);
       if (!candidates.length) return reply({ recommendations: [] });
+      const encoder = new TextEncoder();
+      let body = geminiBody(turns, candidates);
+      // Leave headroom for the provider's input TPM quota without issuing extra API calls.
+      while (candidates.length > 1 && encoder.encode(body).byteLength > maxGeminiRequestBytes) {
+        candidates.pop();
+        body = geminiBody(turns, candidates);
+      }
+      if (encoder.encode(body).byteLength > maxGeminiRequestBytes) return reply({ code: 'input' }, 400);
       const reservation = await database('/rest/v1/rpc/reserve_concierge_request',
         { p_user_id: user.id, p_user_limit: userLimit, p_total_limit: totalLimit }, true);
       if (!reservation.ok) return reply({ code: 'unavailable' }, 503);
-      const { code, userRemaining, resetAt } = await reservation.json();
+      const { code, userRemaining, resetAt, retryAfterSeconds } = await reservation.json();
       if (code === 'daily_total' || code === 'daily_user') return reply({ code, resetAt }, 429);
+      if (code === 'minute_total') return reply({ code, retryAfterSeconds }, 429, { 'Retry-After': String(retryAfterSeconds) });
       if (code !== 'reserved') return reply({ code: 'unavailable' }, 503);
 
-      // Number candidates locally so no account or database UUID goes to Google.
-      const input = { turns, listedRestaurants: candidates.map(({ restaurant }, index) => ({ restaurantId: index + 1, ...restaurant })) };
       const upstream = await requestFetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         signal: AbortSignal.timeout(22000),
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: instructions }] },
-          contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
-          generationConfig: {
-            maxOutputTokens: 1200, thinkingConfig: { thinkingLevel: 'MINIMAL' },
-            responseMimeType: 'application/json',
-            responseJsonSchema: { type: 'object', required: ['recommendations'], properties: {
-              recommendations: { type: 'array', maxItems: 3, items: { type: 'object', required: ['restaurantId', 'reason', 'match'],
-                properties: { restaurantId: { type: 'integer' }, reason: { type: 'string' },
-                  match: { type: 'string', enum: matchLevels } } } },
-            } },
-          },
-        }),
+        body,
       }).catch(() => null);
       if (!upstream) return reply({ code: 'provider' }, 502);
       if (upstream.status === 429) return reply({ code: 'provider_quota' }, 429);
@@ -233,7 +247,7 @@ export function createHandler(config, requestFetch = fetch) {
       if (result?.finishReason !== 'STOP') return reply({ code: 'answer' }, 502);
       try {
         const text = result.content?.parts?.filter((part) => !part.thought).map((part) => part.text ?? '').join('');
-        return reply({ recommendations: recommendations(JSON.parse(text), candidates), userRemaining, resetAt });
+        return reply({ recommendations: recommendations(JSON.parse(text), candidates), userRemaining, userLimit, resetAt });
       } catch {
         return reply({ code: 'answer' }, 502);
       }

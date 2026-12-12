@@ -24,7 +24,7 @@
     <script src="pwa.js" defer></script>
   </head>
   <body>
-    <header class="masthead">
+    <header class="masthead app-masthead">
       <div class="shell masthead-inner">
         <a class="wordmark" href="#page-title">Restaurant App</a>
         <div class="account">
@@ -33,6 +33,7 @@
           <button type="button" id="profile-button" class="secondary" aria-haspopup="dialog" hidden>プロフィール</button>
           <button type="button" id="logout-button" class="secondary" hidden>ログアウト</button>
         </div>
+        <a class="help-link" href="guide.html"><span aria-hidden="true">?</span>使い方</a>
       </div>
     </header>
     <main class="shell">
@@ -183,6 +184,7 @@
           <div id="concierge-gemini-controls" hidden>
             <p id="concierge-gemini-disclosure" class="concierge-disclosure">希望条件、店舗の共通情報、匿名化した評価と支払額をGoogleのGeminiへ送信します。無料APIへの入力と回答は、Googleのサービス改善に使われ、人が確認する場合があります。個人情報や非公開情報を希望欄に入力しないでください。<a href="https://aistudio.google.com/docs/terms" target="_blank" rel="noopener noreferrer">Gemini APIの利用条件</a></p>
             <label class="concierge-consent"><input id="concierge-consent" type="checkbox" aria-describedby="concierge-gemini-disclosure"> 内容を確認し、Geminiへの送信に同意する</label>
+            <p class="card-meta">利用上限は1人1日50回、サイト全体で1日300回・直近60秒で15回です。</p>
             <div class="actions"><button id="concierge-gemini" type="submit" class="primary" disabled>アプリ内で提案を受ける</button></div>
           </div>
           <p id="concierge-discover-note" class="card-meta" hidden>採用したGeminiモデルの無料APIではウェブ検索を利用できないため、新しいお店の開拓にはChatGPTを使います。</p>

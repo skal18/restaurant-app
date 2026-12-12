@@ -242,7 +242,8 @@
         }
         turns = next;
         showRecommendations(answer.recommendations);
-        const remaining = Number.isInteger(answer.userRemaining) ? ' 本日の個人残り回数 ' + answer.userRemaining + '回。' : '';
+        const limit = Number.isInteger(answer.userLimit) ? '（上限 ' + answer.userLimit + '回）' : '';
+        const remaining = Number.isInteger(answer.userRemaining) ? ' 本日の個人残り回数 ' + answer.userRemaining + '回' + limit + '。' : '';
         setStatus((answer.recommendations.length ? '追加の希望を入力して、続けて相談できます。'
           : '該当するお店が見つかりませんでした。条件を変えて相談できます。') + remaining);
       } catch {
@@ -302,12 +303,15 @@
       input: '希望条件が長すぎるか、入力値が正しくありません。内容を確認してください。',
       daily_user: '本日の個人利用上限に達しました。',
       daily_total: '本日のサイト全体の利用上限に達しました。',
+      minute_total: '直近60秒のサイト全体の利用上限に達しました。',
       provider_quota: 'Geminiの無料枠または短時間の上限に達しました。時間をおいてお試しください。',
       provider: 'Geminiとの通信に失敗しました。',
       answer: 'Geminiから表示できる回答を受け取れませんでした。',
     };
     const resetAt = new Date(answer?.resetAt ?? NaN);
-    const next = Number.isNaN(resetAt.getTime()) ? '' : ' リセットは ' + resetAt.toLocaleString('ja-JP', {
+    const next = answer?.code === 'minute_total' && Number.isInteger(answer.retryAfterSeconds)
+      ? ' 約' + answer.retryAfterSeconds + '秒後にもう一度お試しください。'
+      : Number.isNaN(resetAt.getTime()) ? '' : ' リセットは ' + resetAt.toLocaleString('ja-JP', {
       timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
     }) + '（日本時間）です。';
     setStatus((messages[answer?.code] ?? 'アプリ内の提案を利用できませんでした。') + next +

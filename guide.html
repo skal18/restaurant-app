@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#121212">
+    <title>使い方ガイド | わたしの食べ歩き帳</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/restaurant-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="icons/restaurant-180.png">
+    <link rel="stylesheet" href="styles.css">
+    <script src="pwa.js" defer></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="shell masthead-inner">
+        <a class="wordmark" href="./">Restaurant App</a>
+        <a class="privacy-back" href="./">トップへ戻る</a>
+      </div>
+    </header>
+    <main class="shell privacy-page">
+      <header class="privacy-heading guide-heading">
+        <h1>使い方ガイド</h1>
+        <p>お店を探す、訪問を記録する、次に行きたいお店を選ぶ。知りたい操作から始められます。</p>
+      </header>
+      <nav class="privacy-nav" aria-label="使い方ガイドの目次">
+        <a href="#account">ログイン・利用権限</a>
+        <a href="#add">店舗の登録・共有</a>
+        <a href="#search">検索・絞り込み</a>
+        <a href="#map">地図</a>
+        <a href="#records">個人記録・公開範囲</a>
+        <a href="#photos">写真</a>
+        <a href="#enrichment">店舗情報・座標の補完</a>
+        <a href="#concierge">AIコンシェルジュ</a>
+        <a href="#install">ホーム画面に追加</a>
+        <a href="privacy.html">プライバシーとセキュリティ</a>
+      </nav>
+
+      <section id="account" class="privacy-section guide-section">
+        <h2>ログイン・利用権限</h2>
+        <ol>
+          <li>招待を受けた方は、トップの「ログイン」からメールアドレスとパスワードを入力します。</li>
+          <li>「プロフィール」を開き、表示名を入力して「表示名を保存」を押します。表示名は共有レビューや、店舗の登録者・編集者の表示に使われます。</li>
+        </ol>
+        <dl class="guide-roles">
+          <div><dt>ゲスト</dt><dd>店舗情報・写真・平均評価を閲覧し、検索・絞り込みや地図を使えます。</dd></div>
+          <div><dt>ログインユーザー</dt><dd>自分の記録を保存し、共有レビューを読めます。AIコンシェルジュも利用できます。</dd></div>
+          <div><dt>編集許可ユーザー</dt><dd>管理者から編集権限を付与されたアカウントです。共通の店舗情報や写真を登録・変更できます。</dd></div>
+        </dl>
+      </section>
+
+      <section id="add" class="privacy-section guide-section">
+        <h2>店舗の登録・共有</h2>
+        <h3>店名から登録する</h3>
+        <p>編集許可のあるアカウントで「お店を追加」を開きます。店名を入力し、分かる範囲でエリアや予算、営業時間などを追加して「登録」を押します。</p>
+        <h3>食べログURLだけで仮登録する</h3>
+        <p>「URLで仮登録・補完」に食べログの店舗ページのURLを貼り付け、「仮登録する」を押します。情報がそろうまでは一覧に「未補完」と表示されます。</p>
+        <h3>Androidの共有メニューから登録する</h3>
+        <ol>
+          <li>ホーム画面に追加してインストールした食べ歩き帳を用意します。</li>
+          <li>食べログの店舗ページから「共有」を開き、共有先に「食べ歩き帳」が出たら選びます。共有先に出ない端末では、URLをコピーして仮登録フォームに貼り付けます。</li>
+          <li>共有先の画面で、必要に応じて「ログインして続ける」を押します。編集権限のあるアカウントで「仮登録へ進む」を選び、URLを確認して仮登録します。</li>
+        </ol>
+      </section>
+
+      <section id="search" class="privacy-section guide-section">
+        <h2>検索・絞り込み・並べ替え</h2>
+        <p>「店名で検索」に店名の一部を入力します。スマートフォンでは「絞り込み条件」を開くと、エリア・ジャンル・予算・利用シーンで絞れます。「並べ替え」では登録日、平均評価、参考予算などの順番を選べます。</p>
+        <p>ログインすると、自分の訪問状況や支払額での絞り込み、自分の評価や支払額での並べ替えも使えます。</p>
+      </section>
+
+      <section id="map" class="privacy-section guide-section">
+        <h2>地図で探す</h2>
+        <ol>
+          <li>お店リストの「地図」を選ぶと、検索や絞り込みに合うお店のうち、座標が登録されているお店を地図に表示します。</li>
+          <li>ピンを押すと概要を確認でき、「店舗詳細」や「Googleマップで経路」を開けます。</li>
+          <li>「現在地を表示」を押して位置情報を許可すると、現在地とお店までの距離を確認できます。「一覧」でカード表示に戻れます。</li>
+        </ol>
+      </section>
+
+      <section id="records" class="privacy-section guide-section">
+        <h2>個人記録・公開範囲</h2>
+        <p>ログインして店舗詳細を開き、「評価・感想」の「自分の記録を追加」または「自分の記録を編集」を選びます。訪問状況を選び、星評価・感想・実際に支払った金額・利用時間帯・訪問日を必要に応じて入力し、「保存」を押します。お店の参考予算は個人の実費とは別の項目です。</p>
+        <figure class="guide-example">
+          <figcaption>画面の操作例</figcaption>
+          <div class="guide-flow"><span>店舗詳細</span><span aria-hidden="true">→</span><span>自分の記録を追加</span><span aria-hidden="true">→</span><span>保存</span></div>
+        </figure>
+        <ul>
+          <li>個別の星評価はログインユーザーに表示され、平均評価と人数はゲストも見られます。</li>
+          <li>支払額を入力すると、入力した利用時間帯とともにログインユーザーに表示されます。</li>
+          <li>感想は初期状態で非公開です。共有したい場合は「感想をログイン中の利用者に共有する」にチェックを入れます。</li>
+          <li>訪問日・訪問状況は、ほかの一般利用者には表示されません。管理者の権限を含む詳しい公開範囲は、<a href="privacy.html#visibility">データの公開範囲</a>で確認できます。</li>
+        </ul>
+      </section>
+
+      <section id="photos" class="privacy-section guide-section">
+        <h2>写真の登録・編集</h2>
+        <p>編集許可ユーザーは、店舗の登録・編集フォームの「写真」から画像を選べます。1店舗につき最大10枚です。プレビューで並べ替えや「代表にする」「削除」を選び、店舗フォームを保存します。</p>
+        <p>代表写真は一覧カードに表示されます。店舗詳細で各写真を選ぶと拡大できます。写真は未ログインでも見られます。</p>
+      </section>
+
+      <section id="enrichment" class="privacy-section guide-section">
+        <h2>店舗情報・座標の補完</h2>
+        <h3>空欄の店舗情報を補う</h3>
+        <p>「URLで仮登録・補完」から未補完店舗のIDとURLをJSON形式で書き出せます。ChatGPTなどで確認した情報を追加し、元のIDとURLを残したまま「補完情報のJSON」に貼り付けて「空欄を一括補完」を押します。既存値を保ちながら、空欄だけを反映します。</p>
+        <p>1店舗だけ入力する場合は、店舗フォームの「店舗情報の一括入力」にJSONを貼り、反映内容を確認してから登録・保存します。</p>
+        <h3>確認済みの座標を反映する</h3>
+        <p>緯度・経度が分かっていれば、店舗フォームの「地図上の座標」で入力できます。照合済みの座標データが用意されている場合は「確認済み座標の一括反映」にJSONを貼り、照合時と同じ住所で座標が空欄の対象店舗へ反映できます。住所を入力すると自動検索が始まる仕組みはありません。住所の参照点は地図に「おおよその位置」と表示されます。</p>
+      </section>
+
+      <section id="concierge" class="privacy-section guide-section">
+        <h2>AIレストランコンシェルジュ</h2>
+        <ol>
+          <li>ログイン後、トップの「AIレストランコンシェルジュ」を開き、エリア・予算などの希望を入力します。</li>
+          <li>「登録済みのお店から探す」では、外部送信の説明を読んで同意し、「アプリ内で提案を受ける」を押します。提案から店舗詳細を開いたり、同じ画面で条件を追加して相談したりできます。</li>
+          <li>「新しいお店を開拓する」では、ChatGPT用の相談文を作成して確認し、コピーしてChatGPTに貼り付けます。この方法は登録済みのお店の相談にも使えます。</li>
+        </ol>
+        <p>アプリ内のGemini提案は<strong>1人1日50回、サイト全体で1日300回・直近60秒で15回</strong>までです。成功時にその日の個人残り回数が表示されます。短時間の上限に達した場合は、表示された時間を目安に待ってからもう一度お試しください。日次の回数は米国太平洋時間の午前0時に切り替わります。</p>
+        <p>自由入力には個人情報を入れず、外部サービスへ送る内容は<a href="privacy.html#ai">AI機能のプライバシー説明</a>で確認してください。</p>
+      </section>
+
+      <section id="install" class="privacy-section guide-section">
+        <h2>ホーム画面に追加する（PWA）</h2>
+        <p>公開サイトのトップをブラウザで開き、次の手順でホーム画面からアプリのように起動できます。端末やブラウザのバージョンによってメニューの表示は異なります。</p>
+        <ul>
+          <li><strong>Android（Chrome）</strong>　右上のメニュー（⋮）から「ホーム画面に追加」を選び、「インストール」が表示されたら押します。 <a href="https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&amp;hl=ja">Chromeの案内</a></li>
+          <li><strong>iPhone（Safari）</strong>　共有メニューで「ホーム画面に追加」を選び、「ウェブアプリとして開く」が表示されていればオンにして「追加」を押します。 <a href="https://support.apple.com/ja-jp/guide/iphone/iphea86e5236/ios">Appleの案内</a></li>
+        </ul>
+        <p>店舗の読み込みや編集、地図、AIの利用には通信が必要です。</p>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="shell"><a href="privacy.html">プライバシーとセキュリティ</a></div>
+    </footer>
+  </body>
+</html>

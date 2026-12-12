@@ -9,7 +9,7 @@ const env = {
   SUPABASE_SERVICE_ROLE_KEY: 'test-service', GEMINI_API_KEY: 'test-gemini', GEMINI_FREE_TIER_CONFIRMED: 'true',
 };
 
-function setup({ auth = {}, status = 200, config = {}, reserve = 'reserved', answer } = {}) {
+function setup({ auth = {}, status = 200, config = {}, reserve = 'reserved', answer, restaurants } = {}) {
   const calls = [];
   const mock = async (url, options) => {
     const uri = new URL(url);
@@ -22,7 +22,7 @@ function setup({ auth = {}, status = 200, config = {}, reserve = 'reserved', ans
     }
     if (path.endsWith('/restaurants')) {
       if (uri.searchParams.has('id')) return Response.json([]);
-      return Response.json([{ id: restaurantId, name: '登録済みのお店', lunch: 1300, notes: 'private-notes',
+      return Response.json(restaurants ?? [{ id: restaurantId, name: '登録済みのお店', lunch: 1300, notes: 'private-notes',
         area: '神楽坂', holiday: '本人 contact@example.com', user_id: userId, visited_on: '2026-12-01' }]);
     }
     if (path.endsWith('/restaurant_rating_summaries')) return Response.json([{ restaurant_id: restaurantId, average_rating: 4.4, rating_count: 2 }]);
@@ -30,7 +30,9 @@ function setup({ auth = {}, status = 200, config = {}, reserve = 'reserved', ans
       { actual_cost: 1800, visit_period: 'lunch', notes: 'shared-notes', display_name: 'user-name' },
       { actual_cost: 2400, visit_period: 'lunch' },
     ]);
-    if (path.endsWith('/reserve_concierge_request')) return Response.json({ code: reserve, userRemaining: 9, resetAt: '2026-12-12T08:00:00Z' });
+    if (path.endsWith('/reserve_concierge_request')) return Response.json({
+      code: reserve, userRemaining: 49, retryAfterSeconds: 37, resetAt: '2026-12-12T08:00:00Z',
+    });
     if (uri.hostname !== 'generativelanguage.googleapis.com') throw new Error('Unexpected request: ' + path);
     return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({
       recommendations: answer ?? [
@@ -72,7 +74,9 @@ test('projects only anonymous facts and accepts only candidate IDs, with DB pric
   const result = await request({ consent: true, turns: [{ location: '神楽坂' },
     { meal: 'ランチ', other: '子連れ contact@example.com ' + userId + ' 2026-12-01' }] });
   assert.equal(result.status, 200);
-  const { recommendations } = await result.json();
+  const { recommendations, userRemaining, userLimit } = await result.json();
+  assert.equal(userRemaining, 49);
+  assert.equal(userLimit, 50);
   assert.equal(recommendations.length, 1);
   const [row] = recommendations;
   assert.equal(row.id, restaurantId);
@@ -81,7 +85,7 @@ test('projects only anonymous facts and accepts only candidate IDs, with DB pric
   assert.deepEqual(row.sharedCosts.lunch, { min: 1800, max: 2400, count: 2 });
   const reservation = calls.at(-2);
   assert.equal(reservation.headers.Authorization, 'Bearer test-service');
-  assert.deepEqual(reservation.body, { p_user_id: userId, p_user_limit: 10, p_total_limit: 30 });
+  assert.deepEqual(reservation.body, { p_user_id: userId, p_user_limit: 50, p_total_limit: 300 });
   assert(calls.slice(0, -2).every(({ headers }) => headers.Authorization === 'Bearer test-user'));
   const gemini = calls.at(-1);
   assert.match(gemini.path, /gemini-3\.1-flash-lite:generateContent$/);
@@ -94,17 +98,39 @@ test('projects only anonymous facts and accepts only candidate IDs, with DB pric
 });
 
 test('denied limits never call Gemini and deployment must confirm free status', async () => {
-  for (const code of ['daily_user', 'daily_total']) {
+  for (const code of ['daily_user', 'daily_total', 'minute_total']) {
     const { request, calls } = setup({ reserve: code, config: { GEMINI_USER_DAILY_LIMIT: '3', GEMINI_TOTAL_DAILY_LIMIT: '500' } });
     const result = await request();
     assert.equal(result.status, 429);
-    assert.equal((await result.json()).code, code);
+    const body = await result.json();
+    assert.equal(body.code, code);
+    if (code === 'minute_total') {
+      assert.equal(body.retryAfterSeconds, 37);
+      assert.equal(result.headers.get('Retry-After'), '37');
+    }
     assert.equal(calls.at(-1).body.p_user_limit, 3);
-    assert.equal(calls.at(-1).body.p_total_limit, 30);
+    assert.equal(calls.at(-1).body.p_total_limit, 300);
   }
   const disabled = setup({ config: { GEMINI_FREE_TIER_CONFIRMED: '' } });
   assert.equal((await disabled.request()).status, 503);
   assert.equal(disabled.calls.length, 1);
+});
+
+test('bounds Gemini payload bytes and validates IDs against the candidates actually sent', async () => {
+  const long = '店'.repeat(130);
+  const restaurants = Array.from({ length: 12 }, (_, index) => ({
+    id: String(index + 1), name: long, area: long, genre: long, genre_detail: long,
+    station: long, hours: long, holiday: long,
+  }));
+  const { request, calls } = setup({ restaurants, answer: [{ restaurantId: 12, reason: '省いた候補', match: '高い' }] });
+  const turn = { location: '駅'.repeat(120), genre: '食'.repeat(120), other: '文'.repeat(500) };
+  const response = await request({ consent: true, turns: Array(4).fill(turn) });
+  assert.equal((await response.json()).code, 'answer');
+  const payload = calls.at(-1).body;
+  assert(Buffer.byteLength(JSON.stringify(payload)) <= 14000);
+  const input = JSON.parse(payload.contents[0].parts[0].text);
+  assert(input.listedRestaurants.length < 12);
+  assert(input.listedRestaurants.length > 0);
 });
 
 test('reports provider limits, errors and unusable responses', async () => {
