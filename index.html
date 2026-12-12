@@ -160,7 +160,7 @@
               <option value="discover">新しいお店を開拓する</option>
             </select>
           </label>
-          <fieldset>
+          <fieldset id="concierge-conditions">
             <legend>希望条件（すべて任意）</legend>
             <div class="form-grid">
               <label>エリア・最寄り駅<input name="location" maxlength="120" placeholder="例 中目黒駅"></label>
@@ -175,19 +175,30 @@
               <label class="wide">その他の希望<textarea name="other" rows="2" maxlength="500"></textarea></label>
             </div>
           </fieldset>
-          <div class="actions"><button id="concierge-generate" type="submit" class="primary">最新データで相談文を作成</button></div>
-          <p id="concierge-status" class="card-meta" role="status"></p>
-          <label>相談文
-            <textarea id="concierge-prompt" rows="9" maxlength="14000" spellcheck="false" disabled aria-describedby="concierge-disclosure"></textarea>
-          </label>
-          <p id="concierge-disclosure" class="concierge-disclosure">ChatGPTに貼り付けると、相談文の店舗情報・評価・閲覧できる共有レビューが外部サービスに渡ります。共有レビューの投稿者名は含めません。コピーする前に内容を確認・編集してください。</p>
-        </div>
-        <div class="dialog-footer">
-          <div class="actions">
-            <button type="button" id="concierge-copy" class="secondary" disabled>コピーのみ</button>
-            <a class="secondary concierge-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPTを開く</a>
-            <button type="button" id="concierge-copy-open" class="primary" disabled>コピーしてChatGPTを開く</button>
+          <p id="concierge-login" class="card-meta">相談するにはログインしてください。</p>
+          <div id="concierge-gemini-controls" hidden>
+            <p id="concierge-gemini-disclosure" class="concierge-disclosure">希望条件、店舗の共通情報、匿名化した評価と支払額をGoogleのGeminiへ送信します。無料APIへの入力と回答は、Googleのサービス改善に使われ、人が確認する場合があります。個人情報や非公開情報を希望欄に入力しないでください。<a href="https://aistudio.google.com/docs/terms" target="_blank" rel="noopener noreferrer">Gemini APIの利用条件</a></p>
+            <label class="concierge-consent"><input id="concierge-consent" type="checkbox" aria-describedby="concierge-gemini-disclosure"> 内容を確認し、Geminiへの送信に同意する</label>
+            <div class="actions"><button id="concierge-gemini" type="submit" class="primary" disabled>アプリ内で提案を受ける</button></div>
           </div>
+          <p id="concierge-discover-note" class="card-meta" hidden>採用したGeminiモデルの無料APIではウェブ検索を利用できないため、新しいお店の開拓にはChatGPTを使います。</p>
+          <p id="concierge-status" class="card-meta" role="status"></p>
+          <div id="concierge-results" class="concierge-results" aria-label="Geminiの提案" hidden></div>
+          <details id="concierge-fallback" hidden>
+            <summary>ChatGPTで相談する</summary>
+            <div class="concierge-body">
+              <p id="concierge-disclosure" class="concierge-disclosure">ChatGPTに貼り付けると、相談文の店舗情報・評価・閲覧できる共有レビューが外部サービスに渡ります。共有レビューの投稿者名は含めません。コピーする前に内容を確認・編集してください。</p>
+              <div class="actions"><button id="concierge-generate" type="submit" class="secondary">最新データで相談文を作成</button></div>
+              <label>相談文
+                <textarea id="concierge-prompt" rows="9" maxlength="14000" spellcheck="false" disabled aria-describedby="concierge-disclosure"></textarea>
+              </label>
+              <div class="actions">
+                <button type="button" id="concierge-copy" class="secondary" disabled>コピーのみ</button>
+                <a class="secondary concierge-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPTを開く</a>
+                <button type="button" id="concierge-copy-open" class="secondary" disabled>コピーしてChatGPTを開く</button>
+              </div>
+            </div>
+          </details>
         </div>
       </form>
     </dialog>

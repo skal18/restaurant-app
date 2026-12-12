@@ -5,6 +5,10 @@
   const prompt = get('concierge-prompt');
   const status = get('concierge-status');
   const generate = get('concierge-generate');
+  const gemini = get('concierge-gemini');
+  const consent = get('concierge-consent');
+  const fallback = get('concierge-fallback');
+  const results = get('concierge-results');
   const copy = get('concierge-copy');
   const copyOpen = get('concierge-copy-open');
   const store = window.restaurantStore;
@@ -14,6 +18,9 @@
   const maxRegistry = 4000;
   let account = null;
   let generation = 0;
+  let turns = [];
+  let busy = false;
+  const currency = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' });
 
   function redact(text) {
     return text
@@ -153,11 +160,37 @@
     status.classList.toggle('error', error);
   }
 
-  function reset(message = '') {
-    generation++;
+  function clearPrompt() {
     prompt.value = '';
     prompt.disabled = copy.disabled = copyOpen.disabled = true;
-    generate.disabled = false;
+  }
+
+  function syncControls() {
+    const discover = form.elements.mode.value === 'discover';
+    get('concierge-login').hidden = Boolean(account);
+    get('concierge-gemini-controls').hidden = !account || discover;
+    get('concierge-discover-note').hidden = !account || !discover;
+    get('concierge-conditions').disabled = !account || busy;
+    form.elements.mode.disabled = !account;
+    fallback.hidden = !account;
+    consent.disabled = busy;
+    gemini.disabled = busy || !account || discover || !consent.checked;
+    gemini.textContent = turns.length ? '追加条件で相談する' : 'アプリ内で提案を受ける';
+    generate.disabled = busy || !account;
+    results.setAttribute('aria-busy', String(busy));
+    status.classList.toggle('concierge-loading', busy);
+  }
+
+  function reset(message = '') {
+    generation++;
+    turns = [];
+    busy = false;
+    consent.checked = false;
+    results.replaceChildren();
+    results.hidden = true;
+    fallback.open = form.elements.mode.value === 'discover';
+    clearPrompt();
+    syncControls();
     setStatus(message);
   }
 
@@ -172,24 +205,59 @@
     if (next === account) return;
     account = next;
     form.reset();
-    reset(dialog.open ? 'ログイン状態が変わりました。現在のアカウントで相談文を作成し直してください。' : '');
+    reset(dialog.open && account ? '現在のアカウントで相談できます。' : '');
   });
+  form.elements.mode.addEventListener('change', () => reset());
+  consent.addEventListener('change', syncControls);
   form.addEventListener('input', (event) => {
     if (event.target === prompt) {
       copy.disabled = copyOpen.disabled = !prompt.value.trim();
-    } else if (prompt.value || generate.disabled) {
-      reset('条件が変わりました。相談文を作成し直してください。');
+    } else if (event.target !== consent && event.target !== form.elements.mode && prompt.value) {
+      clearPrompt();
+      setStatus('条件が変わりました。ChatGPT用の相談文を作り直してください。');
     }
   });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    reset('最新の店舗情報を取得中…');
-    const request = generation;
+    if (!account || busy) return;
     const viewer = account;
     const preference = conditions();
+    const useGemini = preference.mode === 'registered' && event.submitter !== generate;
+    if (useGemini && !consent.checked) return;
+    const request = ++generation;
     const current = () => request === generation && viewer === account && dialog.open;
-    generate.disabled = true;
+    busy = true;
+    syncControls();
+    if (useGemini) {
+      const { mode, ...turn } = preference;
+      const next = [...turns.slice(-3), turn];
+      setStatus('Geminiが最新の店舗情報から提案を作成しています…');
+      try {
+        const answer = await store.askConcierge(viewer, next);
+        if (!current()) return;
+        if (!Array.isArray(answer?.recommendations)) {
+          showGeminiError(answer);
+          return;
+        }
+        turns = next;
+        showRecommendations(answer.recommendations);
+        const remaining = Number.isInteger(answer.userRemaining) ? ' 本日の個人残り回数 ' + answer.userRemaining + '回。' : '';
+        setStatus((answer.recommendations.length ? '追加の希望を入力して、続けて相談できます。'
+          : '該当するお店が見つかりませんでした。条件を変えて相談できます。') + remaining);
+      } catch {
+        if (current()) showGeminiError();
+      } finally {
+        if (current()) {
+          busy = false;
+          syncControls();
+        }
+      }
+      return;
+    }
+
+    clearPrompt();
+    setStatus('最新の店舗情報を取得中…');
     try {
       const rows = await store.load();
       if (!current()) return;
@@ -216,15 +284,88 @@
       const result = buildPrompt(preference, rows, references, partial);
       prompt.value = result.text;
       prompt.disabled = copy.disabled = copyOpen.disabled = !result.text;
-      const privacy = viewer ? '閲覧できる共有レビューは匿名です。' : '未ログインのため、個別評価や共有レビューは含みません。';
-      setStatus('登録 ' + rows.length + '件から参照用に ' + result.selected + '件を選びました。' + privacy
+      setStatus('登録 ' + rows.length + '件から参照用に ' + result.selected + '件を選びました。閲覧できる共有レビューは匿名です。'
         + (partial ? ' 一部の評価・レビューを取得できませんでした。' : ''));
     } catch {
       if (current()) setStatus('店舗情報を取得できませんでした。通信環境を確認してもう一度お試しください。', true);
     } finally {
-      if (current()) generate.disabled = false;
+      if (current()) {
+        busy = false;
+        syncControls();
+      }
     }
   });
+
+  function showGeminiError(answer) {
+    const messages = {
+      login: 'ログインの有効期限が切れました。もう一度ログインしてください。',
+      input: '希望条件が長すぎるか、入力値が正しくありません。内容を確認してください。',
+      daily_user: '本日の個人利用上限に達しました。',
+      daily_total: '本日のサイト全体の利用上限に達しました。',
+      provider_quota: 'Geminiの無料枠または短時間の上限に達しました。時間をおいてお試しください。',
+      provider: 'Geminiとの通信に失敗しました。',
+      answer: 'Geminiから表示できる回答を受け取れませんでした。',
+    };
+    const resetAt = new Date(answer?.resetAt ?? NaN);
+    const next = Number.isNaN(resetAt.getTime()) ? '' : ' リセットは ' + resetAt.toLocaleString('ja-JP', {
+      timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+    }) + '（日本時間）です。';
+    setStatus((messages[answer?.code] ?? 'アプリ内の提案を利用できませんでした。') + next +
+      (answer?.code === 'login' ? '' : ' ChatGPTでも相談できます。'), true);
+    if (answer?.code !== 'login') fallback.open = true;
+  }
+
+  function showRecommendations(rows) {
+    const text = (tag, value, className) => {
+      const node = document.createElement(tag);
+      node.textContent = value;
+      if (className) node.className = className;
+      return node;
+    };
+    const price = (value) => Number.isFinite(value) ? currency.format(value) : '不明';
+    results.replaceChildren();
+    for (const row of rows) {
+      const card = text('article', '', 'concierge-result');
+      card.append(text('h3', row.name), text('p', row.reason));
+      const average = Number.isFinite(row.averageRating) ? row.averageRating.toFixed(1) + '（' + row.ratingCount + '人）' : '未評価';
+      const tabelog = Number.isFinite(row.tabelogRating) ? row.tabelogRating.toFixed(2) : '不明';
+      const costs = Object.entries({ lunch: 'ランチ', dinner: 'ディナー', other: 'その他', unspecified: '時間帯不明' })
+        .flatMap(([period, label]) => {
+          const range = row.sharedCosts?.[period];
+          return range ? [label + ' ' + price(range.min) + (range.max === range.min ? '' : '〜' + price(range.max))] : [];
+        });
+      card.append(text('p', '条件との一致度 ' + row.match + ' ・ 平均評価 ' + average + ' ・ 食べログ ' + tabelog, 'card-meta'),
+        text('p', '1人あたりの参考予算  ランチ ' + price(row.lunch) + ' ・ ディナー ' + price(row.dinner), 'card-meta'));
+      if (costs.length) card.append(text('p', '共有された支払額  ' + costs.join(' ・ '), 'card-meta'));
+      const details = text('button', '店舗詳細を見る', 'secondary');
+      details.type = 'button';
+      details.addEventListener('click', async () => {
+        details.disabled = true;
+        const viewer = account;
+        const version = generation;
+        const stillViewing = () => dialog.open && account === viewer && generation === version && results.contains(details);
+        try {
+          const rowDetails = await store.restaurantById(row.id);
+          if (!stillViewing()) return;
+          if (!rowDetails) {
+            setStatus('このお店は現在の店舗一覧にありません。', true);
+            return;
+          }
+          await Promise.all([window.restaurantPhotos.load([rowDetails]), store.loadActivity([rowDetails])]);
+          if (!stillViewing()) return;
+          dialog.close();
+          openRestaurantDetails(rowDetails);
+        } catch {
+          if (stillViewing()) setStatus('店舗詳細を読み込めませんでした。', true);
+        } finally {
+          details.disabled = false;
+        }
+      });
+      card.append(details);
+      results.append(card);
+    }
+    results.hidden = !rows.length;
+  }
 
   async function copyPrompt(openChat) {
     const request = generation;
@@ -247,4 +388,5 @@
 
   copy.addEventListener('click', () => void copyPrompt(false));
   copyOpen.addEventListener('click', () => void copyPrompt(true));
+  syncControls();
 })();

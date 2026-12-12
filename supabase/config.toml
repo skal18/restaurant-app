@@ -1,0 +1,4 @@
+project_id = "restaurant-app"
+
+[functions.restaurant-concierge]
+verify_jwt = true

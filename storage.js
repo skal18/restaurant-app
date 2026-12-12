@@ -99,6 +99,30 @@ window.restaurantStore = (() => {
         .select('rating,notes,actual_cost,visit_period').limit(2));
     },
 
+    async askConcierge(account, turns) {
+      const supabase = await client();
+      const session = (await result(supabase.auth.getSession()))?.session;
+      if (!session || session.user.id !== account) return { code: 'login' };
+      const { data, error } = await supabase.functions.invoke('restaurant-concierge', {
+        headers: { Authorization: 'Bearer ' + session.access_token },
+        body: { turns, consent: true },
+      });
+      if (!error) return data;
+      const response = error.context;
+      if (response?.status === 401 || response?.status === 403) return { code: 'login' };
+      if (response instanceof Response) {
+        const body = await response.json().catch(() => null);
+        if (body?.code) return body;
+      }
+      return { code: 'unavailable' };
+    },
+
+    async restaurantById(id) {
+      const supabase = await client();
+      const row = await result(supabase.from('restaurants').select().eq('id', id).maybeSingle());
+      return row ? fromRow(row) : null;
+    },
+
     async restaurantRatings(ids) {
       const supabase = await client();
       const ratings = new Map();
