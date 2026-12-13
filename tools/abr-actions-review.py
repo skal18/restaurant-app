@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 import time
 from urllib.request import urlopen
+from urllib.error import HTTPError
 from zipfile import ZipFile
 
 
@@ -191,6 +192,9 @@ def main():
             with args.output.open('x', encoding='utf-8') as output:
                 json.dump({'mode': 'dry_run', 'candidates': matches}, output, ensure_ascii=False, indent=2)
         metrics['stage'] = 'complete'
+    except HTTPError as error:
+        metrics['error'] = type(error).__name__
+        metrics['http_status'] = error.code
     except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError) as error:
         metrics['error'] = type(error).__name__
     metrics['wall_seconds'] = round(time.monotonic() - start, 2)

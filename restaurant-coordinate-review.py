@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import time
 from tempfile import NamedTemporaryFile
 import unicodedata
 from urllib.error import HTTPError, URLError
@@ -116,7 +117,15 @@ class AbrData:
                 raise ValueError('キャッシュに {} がありません。'.format(path.name))
             self.directory.mkdir(parents=True, exist_ok=True)
             request = Request(source, headers={'User-Agent': USER_AGENT})
-            with urlopen(request, timeout=60) as response, path.with_suffix('.part').open('wb') as output:
+            for attempt in range(3):
+                try:
+                    response = urlopen(request, timeout=60)
+                    break
+                except HTTPError as error:
+                    if attempt == 2 or error.code not in (408, 429, 500, 502, 503, 504):
+                        raise
+                    time.sleep(2 ** attempt)
+            with response, path.with_suffix('.part').open('wb') as output:
                 if self.remaining_download_bytes is None:
                     shutil.copyfileobj(response, output)
                 else:
