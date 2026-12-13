@@ -1,0 +1,92 @@
+{
+  "attribution": "デジタル庁「アドレス・ベース・レジストリ」、国土地理院「電子国土基本図（地名情報）住居表示住所」をもとに、Restaurant Appが基準ケースの行と列を抽出。座標値は原典のまま。",
+  "abr": {
+    "mt_town": {
+      "url": "https://data.address-br.digital.go.jp/mt_town/city/mt_town_city231061.csv.zip",
+      "sha256": "53b58667c22655842e839250d54179a491f5ce967436a663d09200404a2a9eca",
+      "row": {
+        "lg_code": "231061",
+        "machiaza_id": "0004003",
+        "pref": "愛知県",
+        "county": "",
+        "city": "名古屋市",
+        "ward": "中区",
+        "oaza_cho": "大須",
+        "chome": "三丁目",
+        "koaza": "",
+        "efct_date": "1947-04-17",
+        "ablt_date": "",
+        "rsdt_addr_flg": "1",
+        "koaza_aka_code": "0",
+        "machiaza_dist": "",
+        "wake_num_flg": "1"
+      }
+    },
+    "mt_rsdtdsp_blk": {
+      "url": "https://data.address-br.digital.go.jp/mt_rsdtdsp_blk/city/mt_rsdtdsp_blk_city231061.csv.zip",
+      "sha256": "e42d94d6c42f46bec71ee6a59e623190a38390a1940f02c74819c2b96858a178",
+      "row": {
+        "lg_code": "231061",
+        "machiaza_id": "0004003",
+        "blk_id": "036",
+        "blk_num": "36"
+      }
+    },
+    "mt_rsdtdsp_rsdt": {
+      "url": "https://data.address-br.digital.go.jp/mt_rsdtdsp_rsdt/city/mt_rsdtdsp_rsdt_city231061.csv.zip",
+      "sha256": "d3e579ce9d44206c65262ae3b0a226795efb1f5c301b612bfa54c7fa53249ac0",
+      "row": {
+        "lg_code": "231061",
+        "machiaza_id": "0004003",
+        "blk_id": "036",
+        "rsdt_id": "044",
+        "rsdt2_id": "",
+        "blk_num": "36",
+        "rsdt_num": "44",
+        "rsdt_num2": "",
+        "rsdt_addr_flg": "1",
+        "rsdt_addr_mtd_code": "1",
+        "basic_rsdt_div": "0",
+        "efct_date": "1947-04-17",
+        "ablt_date": ""
+      }
+    },
+    "mt_rsdtdsp_rsdt_pos": {
+      "url": "https://data.address-br.digital.go.jp/mt_rsdtdsp_rsdt_pos/city/mt_rsdtdsp_rsdt_pos_city231061.csv.zip",
+      "sha256": "f882951ea0f00840c67834f5cc6947a2721111476a7b1a8949aad29c431f5e94",
+      "row": {
+        "lg_code": "231061",
+        "machiaza_id": "0004003",
+        "blk_id": "036",
+        "rsdt_id": "044",
+        "rsdt2_id": "",
+        "rep_lat": "35.158647742",
+        "rep_lon": "136.902559616",
+        "rep_srid": "EPSG:6668",
+        "rep_scale": "25000",
+        "rep_src_code": "1",
+        "rsdt_addr_code_rdbl": "http://gi.gsi.go.jp/jusho/23106/OOS-3/36/44",
+        "rsdt_addr_data_mnt_date": "2013-04-05",
+        "rsdt_addr_flg": "1",
+        "rsdt_addr_mtd_code": "1",
+        "basic_rsdt_div": "0"
+      }
+    }
+  },
+  "gsi": {
+    "url": "https://saigai.gsi.go.jp/jusho/download/data/23106.zip",
+    "sha256": "f5df10653d24688cb9e956c5cb878097c0c9e21f34be0944cf4031c6636465e8",
+    "file": "j23106k_20250731.csv",
+    "row": [
+      "23106",
+      "大須三丁目",
+      "36",
+      "44",
+      "http://gi.gsi.go.jp/jusho/23106/OOS-3/36/44",
+      "",
+      "136.902559616",
+      "35.158647742",
+      "25000"
+    ]
+  }
+}

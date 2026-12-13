@@ -1,6 +1,7 @@
 import copy
 import csv
 import io
+import json
 from pathlib import Path
 import runpy
 from tempfile import TemporaryDirectory
@@ -27,6 +28,16 @@ def sample():
 
 
 class AbrComparison(unittest.TestCase):
+    def test_pinned_public_rows_match_original_without_network(self):
+        fixture = json.loads(ABR['FIXTURE_PATH'].read_text(encoding='utf-8'))
+        abr = ABR['FixtureAbr'](fixture)
+        shop = dict(id=ABR['BASELINE_ID'], name='QA', address=ABR['BASELINE_ADDRESS'],
+                    tabelog_url=None, **dict.fromkeys(ABR['FIELDS']))
+        candidate, = ABR['REVIEW']['build_review']([shop], abr)['candidates']
+        self.assertTrue(ABR['baseline_matches'](candidate))
+        self.assertTrue(ABR['matches_gsi_row'](candidate, fixture['gsi']['row']))
+        self.assertIn('136.902559616', abr.seed_sql())
+
     def test_rounding_and_exact_residence(self):
         candidate, response = sample()
         self.assertTrue(ABR['cli_agrees'](candidate, response))

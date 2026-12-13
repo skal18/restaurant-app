@@ -16,12 +16,17 @@ cleanup() {
 }
 trap cleanup EXIT
 
+printf 'source\n' > "$work/cli-stage.txt"
 git clone --quiet --depth 1 --branch "$version" https://github.com/digital-go-jp/abr-geocoder.git "$work/cli"
 [[ $(git -C "$work/cli" rev-parse HEAD) == "$commit" ]]
-docker build -q -f "$work/cli/abrdb/Dockerfile" -t "$project-abrdb" "$work/cli"
+printf 'build\n' > "$work/cli-stage.txt"
+if [[ ! -f "$work/cli-fixture.sql" ]]; then
+  docker build -q -f "$work/cli/abrdb/Dockerfile" -t "$project-abrdb" "$work/cli"
+fi
 docker build -q -f "$work/cli/abrg/Dockerfile" --target dev -t "$project-abrg" "$work/cli"
 build_seconds=$SECONDS
 
+printf 'local_db\n' > "$work/cli-stage.txt"
 docker network create "$project"
 docker run -d --network "$project" --name "$project-db" \
   -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=abrdb postgres:17
@@ -37,18 +42,25 @@ abrdb_args=(--rm "${db_args[@]}" --user "$(id -u):$(id -g)" \
   -e HOME=/tmp -e ABRDB_DOWNLOAD_DIR=/downloads -e ABRDB_DOWNLOAD_CONCURRENCY=2 \
   -v "$work/downloads:/downloads" "$project-abrdb")
 start=$SECONDS
-docker run "${abrdb_args[@]}" init --pref "$((10#$pref))" --category rsdtdsp --pos --yes
-# abrdb requires prefecture-level residential data and its shared prefecture/city lookup masters.
-docker run "${abrdb_args[@]}" import
+printf 'seed\n' > "$work/cli-stage.txt"
+if [[ -f "$work/cli-fixture.sql" ]]; then
+  docker exec -i "$project-db" psql -U postgres -d abrdb -v ON_ERROR_STOP=1 < "$work/cli-fixture.sql"
+else
+  docker run "${abrdb_args[@]}" init --pref "$((10#$pref))" --category rsdtdsp --pos --yes
+  # abrdb requires prefecture-level residential data and its shared prefecture/city lookup masters.
+  docker run "${abrdb_args[@]}" import
+fi
 import_seconds=$((SECONDS - start))
 
 start=$SECONDS
+printf 'cache\n' > "$work/cli-stage.txt"
 docker run --rm "${db_args[@]}" --user "$(id -u):$(id -g)" \
   -e HOME=/tmp -e ABRG_CACHE_PATH=/cache/abrg.duckdb -e ABRG_CACHE_MEMORY_LIMIT=2GB \
   -v "$work/cache:/cache" "$project-abrg" cache build
 cache_seconds=$((SECONDS - start))
 
 start=$SECONDS
+printf 'geocode\n' > "$work/cli-stage.txt"
 docker run --rm --network none --user "$(id -u):$(id -g)" \
   -e HOME=/tmp -v "$work:/review" "$project-abrg" geocode --cache /review/cache/abrg.duckdb \
   -i /review/cli-input.txt -o /review/cli-result.jsonl -c rsdtdsp -p "$pref" -l 5 -q

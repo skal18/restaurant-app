@@ -30,6 +30,46 @@ BASELINE_ADDRESS = '愛知県名古屋市中区大須3-36-44'
 BASELINE_KEY = ('231061', '0004003', '036', '044', '')
 BASELINE_POINT = (136.902559616, 35.158647742)
 RESIDENCE = 'rsdtdsp_rsdt'
+FIXTURE_PATH = ROOT / 'tests/fixtures/abr-aichi-23.json'
+
+
+class FixtureAbr:
+    def __init__(self, fixture):
+        self.records = fixture['abr']
+        self.sources = {name: {key: entry[key] for key in ('url', 'sha256')}
+                        for name, entry in self.records.items()}
+
+    def rows(self, dataset, pref, required):
+        row = self.records[dataset]['row']
+        if pref != '23' or not set(required).issubset(row):
+            raise ValueError('Incomplete benchmark data')
+        yield row
+
+    def seed_sql(self):
+        def values(row, columns):
+            return ','.join("'" + row[key].replace("'", "''") + "'" if row[key] else 'NULL' for key in columns.split())
+
+        names = ('mt_town', 'mt_rsdtdsp_blk', 'mt_rsdtdsp_rsdt', 'mt_rsdtdsp_rsdt_pos')
+        town, block, house, point = (self.records[name]['row'] for name in names)
+        # The five relations are the fixed input contract of the official 3.0.52 cache builder.
+        return f"""
+create table abrdb_config(config_key text, config_value text);
+insert into abrdb_config values ('abrdb_version','3.0.29'),('enabled_pref','23'),
+  ('enabled_category','rsdtdsp'),('enabled_pos','true');
+create table mt_pref_unified (lg_code text, pref text, rep_lon real, rep_lat real);
+insert into mt_pref_unified values ('230006',{values(town, 'pref')},null,null);
+create table mt_city_unified (lg_code text, county text, city text, ward text, rep_lon real, rep_lat real);
+insert into mt_city_unified values ({values(town, 'lg_code county city ward')},null,null);
+create table mt_town_unified (lg_code text, machiaza_id text, rsdt_addr_flg integer, koaza_aka_code integer,
+  oaza_cho text, chome text, koaza text, machiaza_dist text, wake_num_flg integer, rep_lon real, rep_lat real);
+insert into mt_town_unified values ({values(town, 'lg_code machiaza_id rsdt_addr_flg koaza_aka_code oaza_cho chome koaza machiaza_dist wake_num_flg')},null,null);
+create table mt_rsdtdsp_blk_unified (lg_code text, machiaza_id text, blk_id text, blk_num text, rep_lon real, rep_lat real);
+insert into mt_rsdtdsp_blk_unified values ({values(block, 'lg_code machiaza_id blk_id blk_num')},null,null);
+create table mt_rsdtdsp_rsdt_unified (lg_code text, machiaza_id text, blk_id text, rsdt_id text, rsdt2_id text,
+  rsdt_num text, rsdt_num2 text, rep_lon real, rep_lat real);
+insert into mt_rsdtdsp_rsdt_unified values ({values(house, 'lg_code machiaza_id blk_id rsdt_id rsdt2_id rsdt_num rsdt_num2')},
+  {values(point, 'rep_lon rep_lat')});
+"""
 
 
 def cli_number(value):
@@ -70,6 +110,12 @@ def fetch_original(target, url):
             output.write(chunk)
 
 
+def matches_gsi_row(candidate, row):
+    return (len(row) == 9 and row[4] == candidate['source_record']['reference_address_code']
+            and [float(row[6]), float(row[7])] == [candidate['longitude'], candidate['latitude']]
+            and '1:' + row[8] == candidate['precision']['source_map_scale'])
+
+
 def original_matches(candidate, directory):
     ref = candidate['source_record']['reference_address_code']
     source = re.fullmatch(r'https?://gi\.gsi\.go\.jp/jusho/(\d{5})/[^\s]+', ref)
@@ -86,11 +132,7 @@ def original_matches(candidate, directory):
         entry, = (item for item in archive.infolist() if item.filename.lower().endswith('.csv'))
         with io.TextIOWrapper(archive.open(entry), encoding='utf-8-sig', newline='') as stream:
             rows = [row for row in csv.reader(stream) if len(row) == 9 and row[4] == ref]
-    if len(rows) != 1:
-        return None
-    row, = rows
-    if ([float(row[6]), float(row[7])] != [candidate['longitude'], candidate['latitude']]
-            or '1:' + row[8] != candidate['precision']['source_map_scale']):
+    if len(rows) != 1 or not matches_gsi_row(candidate, rows[0]):
         return None
     return {'url': url, 'file': Path(entry.filename).name, 'reference_address_code': ref}
 
@@ -127,11 +169,18 @@ def compare(args, work, metrics):
 
     metrics['stage'] = 'compare_csv'
     start = time.monotonic()
-    directory = args.csv_dir or work / 'csv'
-    abr = REVIEW['AbrData'](directory, not args.csv_dir, max_download_bytes=256 * 1024**2)
+    fixture = None
+    if not (args.public or args.restaurants_json or args.csv_dir):
+        fixture = json.loads(FIXTURE_PATH.read_text(encoding='utf-8'))
+        abr = FixtureAbr(fixture)
+        (work / 'cli-fixture.sql').write_text(abr.seed_sql(), encoding='utf-8')
+        metrics['pinned_official_subset_bytes'] = FIXTURE_PATH.stat().st_size
+    else:
+        directory = args.csv_dir or work / 'csv'
+        abr = REVIEW['AbrData'](directory, not args.csv_dir, max_download_bytes=256 * 1024**2)
     report = REVIEW['build_review'](rows, abr)
     metrics['csv_seconds'] = round(time.monotonic() - start, 2)
-    metrics['csv_zip_bytes'] = size(directory / (name + '.zip') for name in abr.sources)
+    metrics['csv_zip_bytes'] = 0 if fixture else size(directory / (name + '.zip') for name in abr.sources)
     reasons = Counter(row['reason'] for row in report['skipped'] if row['id'] != BASELINE_ID)
     metrics['held'] = reasons
     candidates = report['candidates']
@@ -141,8 +190,15 @@ def compare(args, work, metrics):
     metrics['stage'] = 'run_official_cli'
     (work / 'cli-input.txt').write_text(''.join(row['matched_address'] + '\n' for row in candidates), encoding='utf-8')
     with (work / 'cli-diagnostics.log').open('wb') as log:
-        subprocess.run(['bash', str(ROOT / 'tools/run-abr-cli.sh'), str(work), args.pref],
-                       stdout=log, stderr=subprocess.STDOUT, check=True, timeout=900)
+        try:
+            subprocess.run(['bash', str(ROOT / 'tools/run-abr-cli.sh'), str(work), args.pref],
+                           stdout=log, stderr=subprocess.STDOUT, check=True, timeout=900)
+        except subprocess.SubprocessError:
+            stage_file = work / 'cli-stage.txt'
+            stage = stage_file.read_text(encoding='ascii').strip() if stage_file.exists() else ''
+            if stage in ('source', 'build', 'local_db', 'seed', 'cache', 'geocode'):
+                metrics['cli_stage'] = stage
+            raise
     metrics.update(json.loads((work / 'cli-metrics.json').read_text(encoding='utf-8')))
     metrics['abrdb_download_bytes'] = size((work / 'downloads').rglob('*'))
     metrics['cache_bytes'] = size((work / 'cache').rglob('*'))
@@ -154,10 +210,15 @@ def compare(args, work, metrics):
     matches = []
     start = time.monotonic()
     for candidate, response in zip(candidates, responses):
-        fixture = candidate['id'] == BASELINE_ID
+        baseline_case = candidate['id'] == BASELINE_ID
         verified = cli_agrees(candidate, response)
-        original = original_matches(candidate, work) if verified else None
-        if fixture:
+        original = None
+        if verified:
+            if fixture:
+                original = matches_gsi_row(candidate, fixture['gsi']['row'])
+            else:
+                original = original_matches(candidate, work)
+        if baseline_case:
             metrics['aichi_baseline'] = 'matched' if original and baseline_matches(candidate) else 'held'
         elif original:
             matches.append(dict(candidate, coordinate_acquired_at=datetime.now(timezone.utc).isoformat(),
