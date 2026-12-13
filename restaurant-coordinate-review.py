@@ -45,9 +45,13 @@ TOWN_KEY = ('lg_code', 'machiaza_id')
 RESIDENCE_KEY = TOWN_KEY + ('blk_id', 'rsdt_id', 'rsdt2_id')
 USER_AGENT = 'RestaurantApp-coordinate-review/1.0'
 JST = timezone(timedelta(hours=9))
+COORDINATE_FIELDS = ('latitude', 'longitude', 'coordinate_source', 'coordinate_precision', 'coordinate_acquired_at')
+REVIEW_IDENTITY_FIELDS = ('id', 'name', 'address', 'tabelog_url')
+REFERENCE_SCALES = ('2500', '25000')
 REASONS = {
     'existing_coordinate': '緯度または経度が登録済み',
     'manually_cleared_coordinate': '座標が手動で削除された店舗',
+    'existing_coordinate_provenance': '座標の取得元・精度・取得日時のいずれかが記録済み',
     'missing_address': '住所が未登録',
     'unconfirmed_prefecture': '都道府県を特定できない',
     'unconfirmed_address': '町字と住居番号の組み合わせを確認できない',
@@ -60,7 +64,7 @@ REASONS = {
 }
 
 
-def load_restaurants(config_path):
+def load_restaurants(config_path, prefecture=None):
     config = config_path.read_text(encoding='utf-8-sig')
     url = re.search(r"""\bprojectUrl\s*=\s*['"](https://[a-z0-9-]+\.supabase\.co)['"]""", config)
     key = re.search(r"""\bpublishableKey\s*=\s*['"]([\w.-]+)['"]""", config)
@@ -77,22 +81,14 @@ def load_restaurants(config_path):
             raise ValueError('従来のキーには anon ロールが必要です。')
         headers['Authorization'] = 'Bearer ' + key
     rows = []
-    base_fields = 'id,name,address,latitude,longitude'
-    params = {'select': base_fields + ',coordinate_source', 'order': 'id.asc', 'limit': 500}
+    params = {'select': ','.join(REVIEW_IDENTITY_FIELDS + COORDINATE_FIELDS), 'order': 'id.asc', 'limit': 500}
+    params.update({field: 'is.null' for field in COORDINATE_FIELDS})
+    if prefecture:
+        params['address'] = 'like.' + prefecture + '*'
     endpoint = url[1] + '/rest/v1/restaurants?'
     while True:
-        try:
-            with urlopen(Request(endpoint + urlencode(params), headers=headers), timeout=25) as response:
-                page = json.load(response)
-        except HTTPError as error:
-            # Support sites that have the coordinate columns but have not yet applied the provenance migration.
-            if error.code != 400 or rows or params['select'] == base_fields:
-                raise
-            problem = json.load(error)
-            if problem.get('code') != '42703' or 'coordinate_source' not in problem.get('message', ''):
-                raise
-            params['select'] = base_fields
-            continue
+        with urlopen(Request(endpoint + urlencode(params), headers=headers), timeout=25) as response:
+            page = json.load(response)
         if not isinstance(page, list):
             raise ValueError('Supabase から店舗一覧を取得できませんでした。')
         if not page:
@@ -105,10 +101,11 @@ def load_restaurants(config_path):
 
 
 class AbrData:
-    def __init__(self, directory, allow_download):
+    def __init__(self, directory, allow_download, max_download_bytes=None):
         self.directory = directory
         self.allow_download = allow_download
         self.sources = {}
+        self.remaining_download_bytes = max_download_bytes
 
     def rows(self, dataset, pref, required):
         filename = '{}_pref{}.csv'.format(dataset, pref)
@@ -120,7 +117,14 @@ class AbrData:
             self.directory.mkdir(parents=True, exist_ok=True)
             request = Request(source, headers={'User-Agent': USER_AGENT})
             with urlopen(request, timeout=60) as response, path.with_suffix('.part').open('wb') as output:
-                shutil.copyfileobj(response, output)
+                if self.remaining_download_bytes is None:
+                    shutil.copyfileobj(response, output)
+                else:
+                    for chunk in iter(lambda: response.read(1024 * 1024), b''):
+                        self.remaining_download_bytes -= len(chunk)
+                        if self.remaining_download_bytes < 0:
+                            raise ValueError('ABR ZIP download limit exceeded')
+                        output.write(chunk)
             path.with_suffix('.part').replace(path)
         with ZipFile(path) as archive, archive.open(filename) as member:
             reader = csv.DictReader(io.TextIOWrapper(member, encoding='utf-8-sig', newline=''))
@@ -240,7 +244,7 @@ def check_point(rows, ref):
     if len(rows) != 1:
         return 'ambiguous_coordinate'
     row = rows[0]
-    if (row['rep_srid'] != 'EPSG:6668' or row['rep_scale'] != '2500' or row['rep_src_code'] != '1'
+    if (row['rep_srid'] != 'EPSG:6668' or row['rep_scale'] not in REFERENCE_SCALES or row['rep_src_code'] != '1'
             or row['rsdt_addr_flg'] != '1' or row['rsdt_addr_mtd_code'] != '1'
             or row['basic_rsdt_div'] not in ('0', '1') or not row['rsdt_addr_code_rdbl']):
         return 'unverified_coordinate_quality'
@@ -275,6 +279,8 @@ def build_review(restaurants, abr):
     outcomes = {}
     ids = set()
     for shop in restaurants:
+        if any(field not in shop for field in REVIEW_IDENTITY_FIELDS):
+            raise ValueError('店舗JSONには id、name、address、tabelog_url が必要です。未登録の値は null としてください。')
         shop_id = shop['id']
         if shop_id in ids:
             raise ValueError('店舗IDが重複しています。')
@@ -283,6 +289,8 @@ def build_review(restaurants, abr):
             outcomes[shop_id] = 'existing_coordinate'
         elif shop.get('coordinate_source') == 'manual':
             outcomes[shop_id] = 'manually_cleared_coordinate'
+        elif any(shop.get(field) is not None for field in COORDINATE_FIELDS[2:]):
+            outcomes[shop_id] = 'existing_coordinate_provenance'
         elif not shop.get('address') or not shop['address'].strip():
             outcomes[shop_id] = 'missing_address'
         else:
@@ -297,7 +305,7 @@ def build_review(restaurants, abr):
     candidates, skipped = [], []
     for shop in restaurants:
         result = outcomes[shop['id']]
-        entry = {field: shop.get(field) for field in ('id', 'name', 'address')}
+        entry = {field: shop[field] for field in REVIEW_IDENTITY_FIELDS}
         if isinstance(result, dict):
             candidates.append(dict(entry, **result))
         else:
