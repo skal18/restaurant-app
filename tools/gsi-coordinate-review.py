@@ -117,7 +117,7 @@ def lookup(body, code, address):
         if len(csv_files) != 1 or csv_files[0].file_size > 256 * 1024**2:
             raise ValueError('unexpected_csv_layout')
         member = csv_files[0]
-        filename = re.fullmatch(r'j' + code + r'[a-z]?_(\d{8})\.csv', member.filename)
+        filename = re.fullmatch(r'(?:' + code + r'/)?j' + code + r'[a-z]?_(\d{8})\.csv', member.filename)
         if not filename:
             raise ValueError('unexpected_csv_filename')
         prj_file = member.filename[:-4] + '.prj'

@@ -15,8 +15,8 @@ DAY = date(2026, 12, 14)
 def archive(*rows, datum='JGD2024'):
     body = io.BytesIO()
     with ZipFile(body, 'w') as zip_file:
-        zip_file.writestr('j13111k_20260326.csv', '\n'.join(rows))
-        zip_file.writestr('j13111k_20260326.prj',
+        zip_file.writestr('13111/j13111k_20260326.csv', '\n'.join(rows))
+        zip_file.writestr('13111/j13111k_20260326.prj',
                           f'GEOGCS["{datum}",DATUM["Japanese_Geodetic_Datum_2024",]]')
     return body.getvalue()
 
