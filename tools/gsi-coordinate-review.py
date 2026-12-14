@@ -9,7 +9,7 @@ import hashlib
 from html.parser import HTMLParser
 import io
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import runpy
 from urllib.error import HTTPError, URLError
@@ -120,10 +120,13 @@ def lookup(body, code, address):
         filename = re.fullmatch(r'(?:' + code + r'/)?j' + code + r'[a-z]?_(\d{8})\.csv', member.filename)
         if not filename:
             raise ValueError('unexpected_csv_filename')
-        prj_file = member.filename[:-4] + '.prj'
-        if archive.namelist().count(prj_file) != 1 or archive.getinfo(prj_file).file_size > 8192:
+        csv_path = PurePosixPath(member.filename)
+        prj_name = csv_path.with_suffix('.prj').name
+        possible_prj = {str(csv_path.parent / prj_name), str(csv_path.parent / 'shp' / prj_name)}
+        projections = [info for info in archive.infolist() if info.filename in possible_prj]
+        if len(projections) != 1 or projections[0].file_size > 8192:
             raise ValueError('datum_unverified')
-        projection = archive.read(prj_file).decode('utf-8-sig').strip()
+        projection = archive.read(projections[0]).decode('utf-8-sig').strip()
         if not projection.startswith('GEOGCS["JGD2024",DATUM["Japanese_Geodetic_Datum_2024",'):
             raise ValueError('datum_unverified')
         exact = []
