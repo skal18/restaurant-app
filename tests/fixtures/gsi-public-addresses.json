@@ -1,0 +1,64 @@
+[
+  {
+    "id": "cesari", "name": "ピッツェリア ブラチェリア チェザリ",
+    "address": "愛知県名古屋市中区大須3-36-44",
+    "tabelog_url": "https://tabelog.com/aichi/A2301/A230105/23008274/",
+    "address_type": "residential",
+    "official_evidence": {
+      "name": "ピッツェリア ブラチェリア チェザリ", "address": "愛知県名古屋市中区大須3-36-44",
+      "url": "https://www.cesari.jp/", "verified_on": "2026-12-14"
+    },
+    "latitude": null, "longitude": null, "coordinate_source": null, "coordinate_precision": null, "coordinate_acquired_at": null,
+    "expected_point_sha256": "d6b0d698466a1d112994226ea37583333dd160ec7f824aca3acfae50736e9f74"
+  },
+  {
+    "id": "toriya", "name": "創作ダイニング とりや",
+    "address": "東京都大田区北千束3-26-12 諸星ビルB1F",
+    "tabelog_url": "https://tabelog.com/tokyo/A1317/A131711/13229848/",
+    "address_type": "residential",
+    "official_evidence": {
+      "name": "創作ダイニング とりや", "address": "東京都大田区北千束３丁目２６−１２ 諸星ビルB1F",
+      "url": "https://toriya1220.net/policyabout/", "verified_on": "2026-12-14"
+    },
+    "latitude": null, "longitude": null, "coordinate_source": null, "coordinate_precision": null, "coordinate_acquired_at": null,
+    "expected_point_sha256": "c609478e2cfaa6d32394bbe0a18ac5123cec4bad4fe70625b5df25c18a914c25"
+  },
+  {
+    "id": "dumbo", "name": "DUMBO PIZZA FACTORY 横浜",
+    "address": "神奈川県横浜市神奈川区鶴屋町1-41 ザ・ヨコハマフロントタワー1F",
+    "tabelog_url": "https://tabelog.com/kanagawa/A1401/A140101/14094890/",
+    "address_type": "parcel",
+    "official_evidence": {
+      "name": "DUMBO PIZZA FACTORY 横浜", "address": "神奈川県横浜市神奈川区鶴屋町1-41 ザ・ヨコハマフロントタワー1F",
+      "url": "https://search.oizumifoods.co.jp/detail/2813/", "verified_on": "2026-12-14",
+      "address_type_url": "https://www.city.yokohama.lg.jp/kurashi/koseki-zei-hoken/todokede/jukyo/jisshi/chomeiichiran.html"
+    },
+    "latitude": null, "longitude": null, "coordinate_source": null, "coordinate_precision": null, "coordinate_acquired_at": null,
+    "expected_hold": "parcel_address"
+  },
+  {
+    "id": "frutti", "name": "Frutti di Mare 横浜",
+    "address": "神奈川県横浜市神奈川区金港町1-10 横浜ベイクォーター3階",
+    "tabelog_url": "https://tabelog.com/kanagawa/A1401/A140101/14098123/",
+    "address_type": "parcel",
+    "official_evidence": {
+      "name": "Frutti di Mare 横浜", "address": "神奈川県横浜市神奈川区金港町1-10 横浜ベイクォーター3階",
+      "url": "https://search.oizumifoods.co.jp/detail/4697/", "verified_on": "2026-12-14",
+      "address_type_url": "https://www.city.yokohama.lg.jp/kurashi/koseki-zei-hoken/todokede/jukyo/jisshi/chomeiichiran.html"
+    },
+    "latitude": null, "longitude": null, "coordinate_source": null, "coordinate_precision": null, "coordinate_acquired_at": null,
+    "expected_hold": "parcel_address"
+  },
+  {
+    "id": "tsurumatsu", "name": "鶴松 2号店",
+    "address": "東京都港区新橋3-13-2",
+    "tabelog_url": "https://tabelog.com/tokyo/A1301/A130103/13219585/",
+    "address_type": "residential",
+    "official_evidence": {
+      "name": "鶴松 2号店", "address": "東京都港区新橋３丁目１３−２",
+      "url": "https://shop.amiyakitei.co.jp/detail/sg20005/", "verified_on": "2026-12-14"
+    },
+    "latitude": null, "longitude": null, "coordinate_source": null, "coordinate_precision": null, "coordinate_acquired_at": null,
+    "expected_hold": "municipality_not_in_gsi_catalog"
+  }
+]
