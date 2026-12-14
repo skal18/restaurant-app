@@ -47,7 +47,7 @@ const restaurantMap = (() => {
     return [restaurant.longitude, restaurant.latitude];
   }
 
-  // The map uses Web Mercator. Keep original coordinates for distance and directions.
+  // The map uses Web Mercator. Keep original coordinates for distance calculations.
   function mapPoint([longitude, latitude]) {
     return [longitude, Math.max(-85.051129, Math.min(85.051129, latitude))];
   }
@@ -100,17 +100,25 @@ const restaurantMap = (() => {
     details.type = 'button';
     details.setAttribute('aria-haspopup', 'dialog');
     details.addEventListener('click', () => openRestaurantDetails(restaurant));
-    const directions = element('a', 'Googleマップで経路 ↗');
-    const url = new URL('https://www.google.com/maps/dir/');
-    url.search = new URLSearchParams({ api: '1', destination: position(restaurant).reverse().join(',') });
-    directions.href = url.href;
-    directions.target = '_blank';
-    directions.rel = 'noopener noreferrer';
     body.append(title);
-    if (restaurant.coordinateSource === 'address_base_registry') {
-      body.append(element('p', 'おおよその位置', 'map-note'));
+    const referencePoint = ['address_base_registry', 'gsi_residential_address'].includes(restaurant.coordinateSource);
+    if (referencePoint) {
+      body.append(element('p', 'おおよその位置（住所の参照点）', 'map-note'));
     }
-    body.append(element('p', budgets.join(' ／ ') || '予算未設定', 'map-note'), distance, details, directions);
+    body.append(element('p', budgets.join(' ／ ') || '予算未設定', 'map-note'), distance, details);
+    const name = restaurant.name?.trim();
+    const address = restaurant.address?.trim();
+    const place = name && address ? `${name} ${address}` : '';
+    const destination = referencePoint ? place : position(restaurant).reverse().join(',');
+    if (destination) {
+      const directions = element('a', 'Googleマップで経路 ↗');
+      const url = new URL('https://www.google.com/maps/dir/');
+      url.search = new URLSearchParams({ api: '1', destination });
+      directions.href = url.href;
+      directions.target = '_blank';
+      directions.rel = 'noopener noreferrer';
+      body.append(directions);
+    }
     content.append(cover, body, close);
     selected = { restaurant, button, distance, title };
     button.setAttribute('aria-expanded', 'true');
@@ -168,6 +176,7 @@ const restaurantMap = (() => {
     filtered = restaurants.filter(({ latitude, longitude }) => Number.isFinite(latitude) && Number.isFinite(longitude)
       && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180);
     get('map-coordinate-attribution').hidden = !filtered.some((restaurant) => restaurant.coordinateSource === 'address_base_registry');
+    get('map-gsi-attribution').hidden = !filtered.some((restaurant) => restaurant.coordinateSource === 'gsi_residential_address');
     const missing = restaurants.length - filtered.length;
     get('map-result-count').textContent = loaded
       ? '地図に表示 ' + filtered.length + '件' + (missing ? ' · 座標未設定 ' + missing + '件' : '')

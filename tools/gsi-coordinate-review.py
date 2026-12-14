@@ -183,7 +183,7 @@ def load_official(url, limit):
         return None, {'url': url, 'error': type(error).__name__}
 
 
-def review(shops):
+def review(shops, screen_address=screen):
     catalogs, archives = {}, {}
     today = datetime.now(JST).date()
     results = []
@@ -191,7 +191,7 @@ def review(shops):
         entry = {key: shop.get(key) for key in ABR['REVIEW_IDENTITY_FIELDS']}
         entry.update(status='held', coordinate_source=SOURCE)
         results.append(entry)
-        reason = screen(shop, today)
+        reason = screen_address(shop, today)
         if reason and reason != 'parcel_address':
             entry['reason'] = reason
             continue
@@ -235,7 +235,8 @@ def review(shops):
                 entry.update(lookup(body, code, remainder))
                 if entry['status'] == 'candidate':
                     entry['coordinate_acquired_at'] = source['acquired_at']
-                    entry['official_evidence'] = shop['official_evidence']
+                    if shop.get('official_evidence'):
+                        entry['official_evidence'] = shop['official_evidence']
             except (BadZipFile, KeyError, UnicodeError, csv.Error, ValueError, OSError) as error:
                 entry['reason'] = str(error) if type(error) is ValueError else 'gsi_archive_invalid'
     return {

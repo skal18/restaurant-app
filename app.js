@@ -144,7 +144,8 @@ function openRestaurantDetails(restaurant) {
   const intro = element('div', undefined, 'detail-summary');
   if (needsEnrichment(restaurant)) intro.append(element('span', '未補完', 'tag incomplete-tag'));
   const abrPoint = restaurant.coordinateSource === 'address_base_registry';
-  if (abrPoint) intro.append(element('span', 'おおよその位置', 'tag'));
+  const gsiPoint = restaurant.coordinateSource === 'gsi_residential_address';
+  if (abrPoint || gsiPoint) intro.append(element('span', 'おおよその位置（住所の参照点）', 'tag'));
   const location = restaurantLocation(restaurant);
   if (location) intro.append(element('p', location, 'card-meta'));
   const tags = restaurantTags(restaurant);
@@ -171,7 +172,11 @@ function openRestaurantDetails(restaurant) {
     ['営業時間', restaurant.hours],
     ['定休日', restaurant.holiday],
     ['住所', restaurant.address],
-    ['座標の取得元', abrPoint ? 'アドレス・ベース・レジストリ（デジタル庁）' : restaurant.coordinateSource === 'manual' ? '手動入力' : null],
+    ['座標の取得元', {
+      address_base_registry: 'アドレス・ベース・レジストリ（デジタル庁）',
+      gsi_residential_address: '国土地理院「住居表示住所」',
+      manual: '手動入力',
+    }[restaurant.coordinateSource]],
     ['座標の精度', coordinatePrecision],
     [restaurant.coordinateSource === 'manual' ? '座標の手動更新日時（日本時間）' : '座標の取得日時（日本時間）',
       Number.isFinite(acquiredAt) ? localDateTime.format(acquiredAt) : null],
