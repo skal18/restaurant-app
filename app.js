@@ -135,6 +135,11 @@ function restaurantLocation(restaurant) {
   return [restaurant.area, restaurant.station].filter(Boolean).join('  ·  ');
 }
 
+function isAddressReferencePoint(restaurant) {
+  return ['address_base_registry', 'gsi_residential_address', 'mlit_block_location_reference']
+    .includes(restaurant.coordinateSource);
+}
+
 function openRestaurantDetails(restaurant) {
   byId('restaurant-details-title').textContent = restaurantTitle(restaurant);
   const body = byId('restaurant-details-body');
@@ -143,9 +148,7 @@ function openRestaurantDetails(restaurant) {
 
   const intro = element('div', undefined, 'detail-summary');
   if (needsEnrichment(restaurant)) intro.append(element('span', '未補完', 'tag incomplete-tag'));
-  const abrPoint = restaurant.coordinateSource === 'address_base_registry';
-  const gsiPoint = restaurant.coordinateSource === 'gsi_residential_address';
-  if (abrPoint || gsiPoint) intro.append(element('span', 'おおよその位置（住所の参照点）', 'tag'));
+  if (isAddressReferencePoint(restaurant)) intro.append(element('span', 'おおよその位置（住所の参照点）', 'tag'));
   const location = restaurantLocation(restaurant);
   if (location) intro.append(element('p', location, 'card-meta'));
   const tags = restaurantTags(restaurant);
@@ -157,6 +160,9 @@ function openRestaurantDetails(restaurant) {
   const coordinatePrecision = {
     basic_number_reference_point: '住所の基礎番号の参照点',
     residence_number_reference_point: '住居番号の参照点',
+    block_reference_point: '街区の代表点',
+    parcel_reference_point: '地番の代表点',
+    nearby_parcel_reference_point: '近隣地番の代表点（個別確認）',
     manual_unspecified: '精度未指定',
   }[restaurant.coordinatePrecision];
   const activity = restaurant.activity;
@@ -175,9 +181,11 @@ function openRestaurantDetails(restaurant) {
     ['座標の取得元', {
       address_base_registry: 'アドレス・ベース・レジストリ（デジタル庁）',
       gsi_residential_address: '国土地理院「住居表示住所」',
+      mlit_block_location_reference: '街区レベル位置参照情報（国土交通省）',
       manual: '手動入力',
     }[restaurant.coordinateSource]],
     ['座標の精度', coordinatePrecision],
+    ['座標の元データ', restaurant.coordinateDatasetFile],
     [restaurant.coordinateSource === 'manual' ? '座標の手動更新日時（日本時間）' : '座標の取得日時（日本時間）',
       Number.isFinite(acquiredAt) ? localDateTime.format(acquiredAt) : null],
     ['元の予算', formatImportedDetail(restaurant.museDetails?.budget)],

@@ -1,14 +1,7 @@
-name: GSI coordinate daily
+name: GSI coordinate review
 
 on:
-  schedule:
-    - cron: '0 0 * * *' # 09:00 JST, after the 08:00 basic-information job
   workflow_dispatch:
-    inputs:
-      write:
-        description: 'Write coordinates after production setup (default is read-only).'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -19,7 +12,7 @@ concurrency:
 
 jobs:
   coordinates:
-    if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && !inputs.write) || vars.GSI_COORDINATE_AUTOMATION_ENABLED == 'true') }}
+    if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -27,17 +20,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Review missing coordinates
-        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.write }}
         env:
           COORDINATE_PROJECT_URL: ${{ vars.COORDINATE_PROJECT_URL }}
           COORDINATE_PUBLISHABLE_KEY: ${{ secrets.COORDINATE_PUBLISHABLE_KEY }}
         run: python3 -B tools/gsi-coordinate-daily.py
-      - name: Fill missing coordinates
-        if: ${{ github.event_name == 'schedule' || inputs.write }}
-        env:
-          COORDINATE_PROJECT_URL: ${{ vars.COORDINATE_PROJECT_URL }}
-          COORDINATE_PUBLISHABLE_KEY: ${{ secrets.COORDINATE_PUBLISHABLE_KEY }}
-          COORDINATE_JOB_EMAIL: ${{ secrets.COORDINATE_JOB_EMAIL }}
-          COORDINATE_JOB_PASSWORD: ${{ secrets.COORDINATE_JOB_PASSWORD }}
-          GSI_COORDINATE_AUTOMATION_ENABLED: ${{ vars.GSI_COORDINATE_AUTOMATION_ENABLED }}
-        run: python3 -B tools/gsi-coordinate-daily.py --write

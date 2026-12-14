@@ -175,7 +175,7 @@ label > :is(input:not([type="checkbox"]), select, textarea) { display: block; ma
 .map-canvas-wrap {
   min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--field);
 }
-#map-coordinate-attribution, #map-gsi-attribution {
+#map-coordinate-attribution, #map-gsi-attribution, #map-mlit-attribution {
   border-top: 1px solid var(--line); color: var(--ink); padding: 4px 8px; font-size: .72rem;
 }
 @media (min-width: 760px) {

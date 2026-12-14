@@ -272,6 +272,54 @@ await test('GSI job fills blank coordinates and protects existing and manually c
   for (const i of [27, 28]) assert.deepEqual(await state(i), {latitude: null, longitude: null, coordinate_source: null});
 });
 
+await test('MLIT registration and the one-time exception preserve coordinates and provenance', async () => {
+  await db.exec(await readFile('add_mlit_restaurant_coordinates.sql', 'utf8'));
+  const {id: shop, name, address, tabelog_url} = candidate(29);
+  await query("insert into public.restaurants(id,name,address,tabelog_url,area,genre) values ($1,$2,$3,$4,'QA','QA')",
+    [shop, name, address, tabelog_url]);
+  const payload = [29, 24, 25, 26, 27, 28].map(i => ({
+    ...candidate(i), coordinate_precision: 'block_reference_point', coordinate_dataset_file: '13_2025.csv',
+  }));
+  payload[4].address = 'Stale address';
+  const submitMlit = async (rows = payload) => (await query(
+    'select public.apply_mlit_restaurant_coordinates($1::jsonb) as result', [JSON.stringify(rows)],
+  ))[0].result;
+  await auth(editor);
+  await assert.rejects(submitMlit(), {code: '42501'});
+  await db.exec('reset role');
+  await auth(morningJob);
+  await assert.rejects(submitMlit([{...payload[0], coordinate_precision: 'nearby_parcel_reference_point'}]), {code: '22023'});
+  assert.deepEqual(await submitMlit(), {applied: 1, skipped: 5});
+  assert.deepEqual(await submitMlit(), {applied: 0, skipped: 6});
+  await db.exec('reset role');
+  assert.deepEqual(await sources(29), {origin: 'ai', automation_source: 'morning_enrichment'});
+  assert.deepEqual(await state(29), {latitude: 35.5, longitude: 139.7, coordinate_source: 'mlit_block_location_reference'});
+  assert.deepEqual(await state(24), {latitude: 35.5, longitude: 139.7, coordinate_source: 'gsi_residential_address'});
+  assert.deepEqual(await state(25), {latitude: 35, longitude: 139, coordinate_source: 'manual'});
+  assert.deepEqual(await state(26), {latitude: null, longitude: null, coordinate_source: 'manual'});
+  const frutti = '269ae601-8944-4a31-a4fc-a8fd71791bc7';
+  await query('insert into public.restaurants(id,name,address,tabelog_url) values ($1,$2,$3,$4)', [
+    frutti, 'Frutti di Mare 横浜', '神奈川県横浜市神奈川区金港町1-10 横浜ベイクォーター 3F',
+    'https://tabelog.com/kanagawa/A1401/A140101/14098123/',
+  ]);
+  const manual = await readFile('register_frutti_di_mare_mlit_coordinates.sql', 'utf8');
+  const fruttiState = () => query(
+    'select latitude, longitude, coordinate_source, coordinate_precision, coordinate_dataset_file from public.restaurants where id=$1', [frutti],
+  );
+  await db.exec(manual);
+  assert.deepEqual(await fruttiState(), [{
+    latitude: 35.466893, longitude: 139.626592, coordinate_source: 'mlit_block_location_reference',
+    coordinate_precision: 'nearby_parcel_reference_point', coordinate_dataset_file: '14_2025.csv',
+  }]);
+  await auth(editor);
+  await query('update public.restaurants set latitude=null, longitude=null where id=$1', [frutti]);
+  await db.exec('reset role');
+  await db.exec(manual);
+  assert.deepEqual(await fruttiState(), [{
+    latitude: null, longitude: null, coordinate_source: 'manual', coordinate_precision: null, coordinate_dataset_file: null,
+  }]);
+});
+
 await db.close();
 console.log(JSON.stringify(results, null, 2));
 if (results.some(result => result.outcome === 'FAIL')) process.exitCode = 1;

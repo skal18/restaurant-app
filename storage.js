@@ -37,6 +37,7 @@ window.restaurantStore = (() => {
       coordinateSource: row.coordinate_source ?? null,
       coordinatePrecision: row.coordinate_precision ?? null,
       coordinateAcquiredAt: row.coordinate_acquired_at ?? null,
+      coordinateDatasetFile: row.coordinate_dataset_file ?? null,
     };
   }
 

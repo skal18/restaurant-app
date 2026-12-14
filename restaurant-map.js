@@ -101,7 +101,7 @@ const restaurantMap = (() => {
     details.setAttribute('aria-haspopup', 'dialog');
     details.addEventListener('click', () => openRestaurantDetails(restaurant));
     body.append(title);
-    const referencePoint = ['address_base_registry', 'gsi_residential_address'].includes(restaurant.coordinateSource);
+    const referencePoint = isAddressReferencePoint(restaurant);
     if (referencePoint) {
       body.append(element('p', 'おおよその位置（住所の参照点）', 'map-note'));
     }
@@ -177,6 +177,7 @@ const restaurantMap = (() => {
       && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180);
     get('map-coordinate-attribution').hidden = !filtered.some((restaurant) => restaurant.coordinateSource === 'address_base_registry');
     get('map-gsi-attribution').hidden = !filtered.some((restaurant) => restaurant.coordinateSource === 'gsi_residential_address');
+    get('map-mlit-attribution').hidden = !filtered.some((restaurant) => restaurant.coordinateSource === 'mlit_block_location_reference');
     const missing = restaurants.length - filtered.length;
     get('map-result-count').textContent = loaded
       ? '地図に表示 ' + filtered.length + '件' + (missing ? ' · 座標未設定 ' + missing + '件' : '')
