@@ -160,14 +160,6 @@ label > :is(input:not([type="checkbox"]), select, textarea) { display: block; ma
 }
 .view-switch button[aria-pressed="true"] { background: var(--gold); color: #19150f; }
 .map-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.map-legend { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: .85rem; }
-.map-legend span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
-.map-visited { --pin-color: var(--gold); }
-.map-wishlist { --pin-color: #7ab8f4; }
-.map-untracked { --pin-color: #b5b2ac; }
-.map-legend span::before {
-  content: ""; width: .7rem; height: .7rem; border-radius: 50%; background: var(--pin-color);
-}
 .map-note { color: var(--muted); font-size: .85rem; }
 .map-note:not(:empty) { margin-top: 5px; }
 #map-retry { margin-top: 8px; }
@@ -189,7 +181,7 @@ label > :is(input:not([type="checkbox"]), select, textarea) { display: block; ma
 }
 .map-pin::before {
   content: ""; position: absolute; left: 10px; bottom: 8px; width: 24px; height: 24px;
-  background: var(--pin-color); border: 2px solid #181716; border-radius: 50% 50% 50% 0;
+  background: var(--gold); border: 2px solid #181716; border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg); box-shadow: 0 1px 4px #000a;
 }
 .map-pin[aria-expanded="true"] { z-index: 1; }
@@ -222,8 +214,6 @@ label > :is(input:not([type="checkbox"]), select, textarea) { display: block; ma
 .coordinate-fields > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .coordinate-fields p { color: var(--muted); font-size: .81rem; margin-bottom: 8px; }
 #result-count { color: var(--muted); font: 500 .82rem/1.2 system-ui, sans-serif; margin-left: 10px; white-space: nowrap; }
-.status-filter { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.status-filter select { width: auto; margin: 0; }
 .enrichment-count { color: #e5ccb0; font-size: .78rem; white-space: nowrap; }
 .enrichment-filter { display: flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 7px; white-space: nowrap; }
 .restaurant-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
@@ -255,7 +245,6 @@ label > :is(input:not([type="checkbox"]), select, textarea) { display: block; ma
 .badge, .tag { display: inline-block; border: 1px solid var(--line); border-radius: 20px; padding: 2px 9px; font-size: .73rem; line-height: 1.65; }
 .card-flags { position: absolute; z-index: 1; top: 13px; left: 13px; right: 13px; display: flex; flex-wrap: wrap; gap: 5px; }
 .badge { background: #141311ee; border-color: #a58c615e; color: #eee2cf; font-weight: 650; }
-.badge.visited { background: #202620f0; border-color: #667c68; color: #d8e1d4; }
 .incomplete-tag { justify-self: start; background: #32261bea; border-color: #947447; color: #f0d5ad; }
 .card-content { display: flex; flex-direction: column; gap: 11px; padding: 16px 17px 13px; }
 .restaurant-title-row { display: flex; align-items: baseline; gap: .65rem; min-width: 0; }
@@ -447,8 +436,6 @@ input[type="checkbox"] { accent-color: var(--gold); width: 1rem; height: 1rem; m
   .collection { padding-block: 23px 38px; }
   .collection-heading { gap: 8px; }
   .collection-filters { justify-content: flex-start; }
-  .status-filter { font-size: .73rem; }
-  .status-filter select { min-height: 39px; padding-block: 4px; }
   .restaurant-grid { grid-template-columns: minmax(0, 1fr); gap: 15px; }
   .dialog-heading, .dialog-body, .dialog-footer { padding-inline: 13px; }
   .restaurant-details .detail-heading { align-items: flex-start; gap: 10px; }

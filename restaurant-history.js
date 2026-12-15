@@ -9,7 +9,7 @@ const restaurantHistory = (() => {
     name: '店名', rating: '自分の評価', tabelog_rating: '食べログの評価点', area: 'エリア', genre: 'ジャンル',
     station: '最寄り駅', walk: '徒歩時間（分）', lunch: 'ランチ予算（円）', dinner: 'ディナー予算（円）',
     noise: '賑やかさ', scenes: '利用シーン', hours: '営業時間', holiday: '定休日', address: '住所',
-    tabelog_url: '食べログのURL', notes: '感想・メモ', status: '訪問状況', actual_cost: '実際の金額（円）',
+    tabelog_url: '食べログのURL', notes: '感想・メモ', actual_cost: '実際の金額（円）',
     visit_period: '利用時間帯', genre_detail: 'ジャンル詳細', muse_details: '取り込み情報',
     latitude: '緯度', longitude: '経度', coordinate_source: '座標の取得元',
     coordinate_precision: '座標の精度', coordinate_acquired_at: '座標の取得日時',
@@ -39,7 +39,6 @@ const restaurantHistory = (() => {
 
   function formatValue(key, value) {
     if (value == null || value === '') return '未設定';
-    if (key === 'status') return { visited: '訪問済み', wishlist: '行きたい' }[value] ?? String(value);
     if (key === 'visit_period') return visitPeriodLabels[value] ?? String(value);
     if (Array.isArray(value)) return value.join('、') || 'なし';
     if (typeof value === 'object') return JSON.stringify(value);
@@ -67,7 +66,7 @@ const restaurantHistory = (() => {
       item.append(entries);
       return item;
     }
-    const differences = Object.entries(event.changes).map(([key, value]) => {
+    const differences = Object.entries(event.changes).filter(([key]) => key !== 'status').map(([key, value]) => {
       const label = (fields[key] ?? key) + (event.ai_fields.includes(key) ? '（AI資料の使用を申告）' : '');
       const before = formatValue(key, value.before);
       const after = formatValue(key, value.after);
@@ -75,6 +74,7 @@ const restaurantHistory = (() => {
         : event.event_type === 'deleted' ? before : before + ' → ' + after;
       return [label, text];
     });
+    if (event.event_type === 'edited' && !differences.length) return null;
     if (differences.length) item.append(facts(differences));
     return item;
   }
@@ -88,9 +88,10 @@ const restaurantHistory = (() => {
       const rows = await store.history(id, cursor);
       if (currentRequest !== request || !canEdit || !dialog.open) return;
       const visible = rows.slice(0, pageSize);
-      list.append(...visible.map(renderEvent));
+      list.append(...visible.map(renderEvent).filter(Boolean));
       cursor = visible.at(-1)?.event_id ?? cursor;
-      status.textContent = list.childElementCount ? '' : '記録された編集履歴はありません。';
+      status.textContent = list.childElementCount ? '' : rows.length > pageSize
+        ? 'このページに表示する編集履歴はありません。' : '表示する編集履歴はありません。';
       more.textContent = '以前の履歴を表示';
       more.hidden = rows.length <= pageSize;
     } catch (error) {

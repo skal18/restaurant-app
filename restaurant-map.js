@@ -133,21 +133,17 @@ const restaurantMap = (() => {
   function renderPins() {
     if (region.hidden || !ready) return;
     const visible = new Map(filtered.map((restaurant) => [restaurant.id, restaurant]));
-    for (const [id, { marker, restaurant, visitStatus }] of pins) {
-      if (visible.get(id) === restaurant && restaurantReviews.record(id)?.status === visitStatus) continue;
+    for (const [id, { marker, restaurant }] of pins) {
+      if (visible.get(id) === restaurant) continue;
       if (selected?.restaurant.id === id) closePreview();
       marker.remove();
       pins.delete(id);
     }
     for (const [id, restaurant] of visible) {
       if (pins.has(id)) continue;
-      const visitStatus = restaurantReviews.record(id)?.status;
-      const visited = visitStatus === 'visited';
-      const color = visitStatus ? (visited ? 'map-visited' : 'map-wishlist') : 'map-untracked';
-      const visitLabel = visitStatus ? (visited ? '、訪問済み' : '、行きたい') : '';
-      const button = element('button', undefined, 'map-pin ' + color);
+      const button = element('button', undefined, 'map-pin');
       button.type = 'button';
-      button.setAttribute('aria-label', restaurantTitle(restaurant) + visitLabel);
+      button.setAttribute('aria-label', restaurantTitle(restaurant));
       button.setAttribute('aria-expanded', 'false');
       button.setAttribute('aria-controls', 'map-preview');
       button.addEventListener('click', (event) => {
@@ -156,7 +152,7 @@ const restaurantMap = (() => {
       });
       const marker = new maplibre.Marker({ element: button, anchor: 'bottom' })
         .setLngLat(mapPoint(position(restaurant))).addTo(map);
-      pins.set(id, { marker, restaurant, visitStatus });
+      pins.set(id, { marker, restaurant });
     }
     if (selected) {
       selected.title.querySelector('.personal-rating')?.remove();

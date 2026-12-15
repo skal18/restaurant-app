@@ -70,7 +70,6 @@ const restaurantReviews = (() => {
     const row = record(restaurantId);
     if (row) {
       mine.append(element('h4', '自分の記録'), facts([
-        ['訪問状況', row.status === 'visited' ? '訪問済み' : '行きたい'],
         ['評価', row.rating == null ? null : Number(row.rating).toFixed(1) + ' / 5'],
         ['実際に支払った金額', row.actual_cost == null ? null : yen.format(row.actual_cost)],
         ['利用時間帯', visitPeriodLabels[row.visit_period]],
@@ -135,13 +134,10 @@ const restaurantReviews = (() => {
     drawNoteVisibility();
     if (get('restaurant-details').open) get('restaurant-details').close();
     closeDetails();
-    get('status-filter').closest('label').hidden = !id;
     get('actual-cost-limit').closest('label').hidden = !id;
-    get('map-personal-legend').hidden = !id;
     const sort = get('sort');
     if (ownSorts.includes(sort.value)) sort.value = id ? 'newest' : 'average-rating';
     for (const value of ownSorts) sort.querySelector(`[value="${value}"]`).disabled = !id;
-    get('status-filter').value = '';
     get('actual-cost-limit').value = '';
     redraw();
     // Leave the Supabase auth event callback before calling the Data API.
@@ -204,12 +200,12 @@ const restaurantReviews = (() => {
   function openEditor() {
     if (!account || !restaurantId || pending) return;
     const row = record(restaurantId);
-    editing = { restaurantId, account };
+    editing = { restaurantId, account, hasRecord: Boolean(row) };
     form.reset();
     error.textContent = '';
     remove.hidden = !row;
     if (row) {
-      for (const key of ['status', 'rating', 'notes', 'actual_cost', 'visit_period', 'visited_on']) {
+      for (const key of ['rating', 'notes', 'actual_cost', 'visit_period', 'visited_on']) {
         form.elements[key].value = row[key] ?? '';
       }
       noteSharing.checked = row.share_notes;
@@ -238,12 +234,12 @@ const restaurantReviews = (() => {
         own.delete(target.restaurantId);
       } else {
         const row = await store.saveRestaurantRecord(target.restaurantId, target.account, {
-          status: values.status, rating: values.rating === '' ? null : Number(values.rating),
+          rating: values.rating === '' ? null : Number(values.rating),
           notes: values.notes.trim() || null,
           actual_cost: values.actual_cost === '' ? null : Number(values.actual_cost),
           visit_period: values.visit_period || null, visited_on: values.visited_on || null,
           share_notes: Boolean(values.share_notes),
-        });
+        }, target.hasRecord);
         if (target !== editing) return;
         own.set(target.restaurantId, row);
       }

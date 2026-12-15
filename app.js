@@ -15,7 +15,6 @@ const search = byId('search');
 const areaFilter = byId('area-filter');
 const genreFilter = byId('genre-filter');
 const sceneFilter = byId('scene-filter');
-const statusFilter = byId('status-filter');
 const enrichmentFilter = byId('enrichment-filter');
 const budgetType = byId('budget-type');
 const budgetLimit = byId('budget-limit');
@@ -211,20 +210,18 @@ function cardFor(restaurant) {
   row.append(card);
   const showDetails = () => openRestaurantDetails(restaurant);
   const cover = element('button', undefined, 'card-cover');
-  const record = restaurantReviews.record(restaurant.id);
-  const visited = record?.status === 'visited';
-  const status = record ? (visited ? '訪問済み' : '行きたい') : '';
   const title = restaurantTitle(restaurant);
   const incomplete = needsEnrichment(restaurant);
   cover.type = 'button';
-  cover.setAttribute('aria-label', [title + 'の店舗詳細', status, incomplete ? '未補完' : ''].filter(Boolean).join('、'));
+  cover.setAttribute('aria-label', title + 'の店舗詳細' + (incomplete ? '、未補完' : ''));
   cover.setAttribute('aria-haspopup', 'dialog');
   cover.addEventListener('click', showDetails);
   photos.addCover(cover, restaurant);
-  const badges = element('span', undefined, 'card-flags');
-  if (status) badges.append(element('span', status, visited ? 'badge visited' : 'badge'));
-  if (incomplete) badges.append(element('span', '未補完', 'badge incomplete-tag'));
-  cover.append(badges);
+  if (incomplete) {
+    const badges = element('span', undefined, 'card-flags');
+    badges.append(element('span', '未補完', 'badge incomplete-tag'));
+    cover.append(badges);
+  }
   card.append(cover);
 
   const content = element('div', undefined, 'card-content');
@@ -296,7 +293,6 @@ function render() {
       && (!areaFilter.value || restaurant.area === areaFilter.value)
       && (!genreFilter.value || restaurant.genre === genreFilter.value)
       && (!sceneFilter.value || restaurant.scenes?.includes(sceneFilter.value))
-      && (!statusFilter.value || record?.status === statusFilter.value)
       && (!enrichmentFilter.checked || incomplete)
       && (Number.isNaN(limit) || (price != null && price <= limit))
       && (Number.isNaN(actualLimit) || (record?.actual_cost != null && record.actual_cost <= actualLimit));
@@ -566,7 +562,7 @@ for (const dialog of [editor, deleteDialog]) {
   });
 }
 for (const filter of [search, budgetLimit, actualCostLimit]) filter.addEventListener('input', render);
-for (const filter of [areaFilter, genreFilter, sceneFilter, statusFilter, enrichmentFilter, budgetType, sort]) {
+for (const filter of [areaFilter, genreFilter, sceneFilter, enrichmentFilter, budgetType, sort]) {
   filter.addEventListener('change', render);
 }
 const filterToggle = byId('filter-toggle');

@@ -87,7 +87,7 @@ window.restaurantStore = (() => {
     changedFields,
 
     async ownRestaurantRecords(id) {
-      return await loadOwnRecords(id, 'restaurant_id,status,rating,notes,actual_cost,visit_period,visited_on,share_notes');
+      return await loadOwnRecords(id, 'restaurant_id,rating,notes,actual_cost,visit_period,visited_on,share_notes');
     },
 
     async conciergeOwnRatings(id) {
@@ -139,11 +139,17 @@ window.restaurantStore = (() => {
       return await result(supabase.rpc('restaurant_shared_reviews', { p_id: id, p_offset: offset }));
     },
 
-    async saveRestaurantRecord(restaurantId, userId, record) {
+    async saveRestaurantRecord(restaurantId, userId, record, hasRecord) {
       const supabase = await client();
-      return await result(supabase.from('restaurant_user_records').upsert({
-        ...record, restaurant_id: restaurantId, user_id: userId,
-      }, { onConflict: 'restaurant_id,user_id' }).select().single());
+      const table = supabase.from('restaurant_user_records');
+      if (!hasRecord) {
+        const { data, error } = await table
+          .insert({ ...record, restaurant_id: restaurantId, user_id: userId, status: 'visited' }).select().single();
+        if (!error) return data;
+        // Another tab may have created this record while the form was open.
+        if (error.code !== '23505') throw error;
+      }
+      return await result(table.update(record).eq('restaurant_id', restaurantId).eq('user_id', userId).select().single());
     },
 
     async deleteRestaurantRecord(restaurantId, userId) {
