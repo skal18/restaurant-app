@@ -3,7 +3,17 @@ const addButton = byId('add-restaurant');
 const enrichmentButton = byId('enrichment-button');
 const editor = byId('editor');
 const form = byId('restaurant-form');
-const nameInput = byId('restaurant-name');
+const urlInput = byId('restaurant-tabelog-url');
+const basicsPanel = byId('restaurant-basics');
+const visitFields = byId('restaurant-visit-fields');
+const visitFieldsStatus = byId('restaurant-visit-fields-status');
+const basicFields = [...basicsPanel.querySelectorAll('.form-grid input[name]')].map((input) => {
+  const badge = document.createElement('span');
+  badge.className = 'basic-field-missing';
+  badge.textContent = '未取得';
+  input.before(badge);
+  return { input, badge };
+});
 const formError = byId('restaurant-error');
 const saveButton = byId('save-restaurant');
 const deleteDialog = byId('delete-dialog');
@@ -34,8 +44,11 @@ const retryLoad = byId('retry-load');
 
 let restaurants = [];
 let editing = null;
+let editingVisit = null;
+let visitRequest = 0;
 let deleting = null;
 let invalidField = null;
+let invalidDescription = null;
 let saving = false;
 let userId = null;
 let permissionRequest = 0;
@@ -44,13 +57,13 @@ let canEdit = false;
 let loading = false;
 let loaded = false;
 
-class PhotoSaveError extends Error {}
+class PartialRestaurantSaveError extends Error {}
 
 function saveErrorMessage(failure) {
   const cause = failure?.cause ?? failure ?? {};
   const code = cause.code;
-  console.warn('Supabase: 店舗または写真の保存を確認できませんでした。', { code, status: cause.status ?? cause.statusCode });
-  if (failure instanceof PhotoSaveError) return failure.message;
+  console.warn('Supabase: 保存を確認できませんでした。', { code, status: cause.status ?? cause.statusCode });
+  if (failure instanceof PartialRestaurantSaveError) return failure.message;
   if (code === 'PGRST202') return '店舗情報の保存機能の設定を確認してください。';
   if (code === 'PGRST204' || code === '42703') {
     if (/latitude|longitude/i.test(cause.message ?? '')) {
@@ -326,25 +339,58 @@ function clearFormError() {
   formError.textContent = '';
   if (invalidField) {
     invalidField.removeAttribute('aria-invalid');
-    invalidField.removeAttribute('aria-describedby');
+    if (invalidDescription) invalidField.setAttribute('aria-describedby', invalidDescription);
+    else invalidField.removeAttribute('aria-describedby');
     invalidField = null;
   }
 }
 
 function showFieldError(field, message) {
   invalidField = field;
+  invalidDescription = field.getAttribute('aria-describedby');
   field.setAttribute('aria-invalid', 'true');
-  field.setAttribute('aria-describedby', formError.id);
+  field.setAttribute('aria-describedby', [invalidDescription, formError.id].filter(Boolean).join(' '));
   formError.textContent = message;
+  if (basicsPanel.contains(field)) basicsPanel.open = true;
   field.focus();
+}
+
+function updateMissingBasics() {
+  for (const { input, badge } of basicFields) badge.hidden = Boolean(input.value.trim());
+  const missing = basicFields.filter(({ badge }) => !badge.hidden).length;
+  byId('restaurant-basics-missing').textContent = missing ? '未取得 ' + missing + '項目' : '';
+}
+
+async function prepareVisitFields(restaurant) {
+  const request = ++visitRequest;
+  editingVisit = null;
+  restaurantReviews.editorFields.fill(null);
+  visitFields.disabled = Boolean(restaurant);
+  visitFieldsStatus.hidden = !restaurant;
+  saveButton.disabled = Boolean(restaurant);
+  if (!restaurant) return;
+  visitFieldsStatus.textContent = '自分の訪問記録を読み込み中…';
+  try {
+    const row = await store.ownRestaurantRecord(restaurant.id, userId);
+    if (request !== visitRequest || !editor.open) return;
+    editingVisit = row;
+    restaurantReviews.editorFields.fill(row);
+    visitFields.disabled = false;
+    visitFieldsStatus.hidden = true;
+  } catch {
+    if (request === visitRequest && editor.open) {
+      visitFieldsStatus.textContent = '訪問記録を読み込めませんでした。訪問記録を編集する場合は、この画面を開き直してください。';
+    }
+  } finally {
+    if (request === visitRequest && editor.open) saveButton.disabled = false;
+  }
 }
 
 function openEditor(restaurant = null) {
   if (!canEdit || !loaded || loading || saving) return;
   editing = restaurant;
   form.reset();
-  nameInput.required = !restaurant || Boolean(restaurant.name);
-  byId('restaurant-name-required').hidden = !nameInput.required;
+  basicsPanel.open = false;
   clearFormError();
   const importPanel = byId('restaurant-import');
   importPanel.hidden = Boolean(restaurant);
@@ -356,15 +402,17 @@ function openEditor(restaurant = null) {
   saveButton.textContent = restaurant ? '保存' : '登録';
   if (restaurant) {
     for (const field of form.elements) {
-      if (field.name && field.name !== 'scenes' && restaurant[field.name] != null) {
+      if (field.name && field.name !== 'scenes' && !visitFields.contains(field) && restaurant[field.name] != null) {
         field.value = restaurant[field.name];
       }
     }
     for (const input of sceneInputs) input.checked = restaurant.scenes?.includes(input.value) ?? false;
   }
+  updateMissingBasics();
   photos.open(restaurant?.photoPaths);
   editor.showModal();
-  nameInput.focus();
+  editor.querySelector('.dialog-body').scrollTop = 0;
+  void prepareVisitFields(restaurant);
 }
 
 function openDeleteDialog(restaurant) {
@@ -409,29 +457,31 @@ async function persist(operation, applyResult, dialog, submitButton, error, prog
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!canEdit || saving) return;
+  if (!canEdit || saving || saveButton.disabled) return;
   clearFormError();
   if (photos.isProcessing()) {
     formError.textContent = '写真のプレビューができてから保存してください。';
     return;
   }
-  if (nameInput.required && !nameInput.value.trim()) {
-    showFieldError(nameInput, '店名を入力してください');
-    return;
-  }
   const data = new FormData(form);
+  for (const name of restaurantReviews.personalFieldNames) data.delete(name);
   const restaurant = Object.fromEntries([...data].map(([key, value]) => [key, value.trim()]));
   for (const field of ['tabelogRating', 'walk', 'lunch', 'dinner', 'noise', 'latitude', 'longitude']) {
     restaurant[field] = restaurant[field] === '' ? null : Number(restaurant[field]);
   }
   restaurant.scenes = data.getAll('scenes');
+  if (editing?.name && !restaurant.name) {
+    showFieldError(form.elements.name, '店名を入力してください。');
+    return;
+  }
   if (!restaurant.name && !tabelogShopKey(restaurant.tabelogUrl)) {
-    showFieldError(form.elements.tabelogUrl, '店名が空欄のときは食べログの店舗URLを入力してください。');
+    showFieldError(urlInput, '食べログの店舗URLを入力するか、「店舗情報（自動補完）」を開いて店名を入力してください。');
     return;
   }
   const previous = editing;
   const changed = new Set(previous ? store.changedFields(previous, restaurant) : Object.keys(restaurant));
-  const invalid = [...form.elements].find((field) => field.validity?.badInput || (changed.has(field.name) && !field.validity.valid));
+  const invalid = [...form.elements].find((field) => field.willValidate
+    && (field.validity.badInput || ((changed.has(field.name) || visitFields.contains(field)) && !field.validity.valid)));
   if (invalid) {
     showFieldError(invalid, invalid.validationMessage);
     return;
@@ -446,41 +496,55 @@ form.addEventListener('submit', async (event) => {
     return;
   }
   const photoDraft = photos.changes();
+  const visitDraft = visitFields.disabled ? null : restaurantReviews.editorFields.read();
+  const saveVisit = visitDraft && restaurantReviews.changedEditorRecord(editingVisit, visitDraft);
+  const hadVisit = Boolean(editingVisit);
+  const visitOwner = userId;
   const aiFields = previous ? [] : restaurantImport.aiFields();
   const progress = byId('restaurant-progress');
   const addOrReplace = (saved) => previous
     ? restaurants.map((item) => item.id === saved.id ? saved : item) : [saved, ...restaurants];
+  let visitSaved = false;
   await persist(
     async () => {
       const saved = !previous ? await store.create(restaurant, aiFields)
         : changed.size ? await store.update(previous, restaurant) : { ...previous };
       saved.photoPaths = previous?.photoPaths ?? [];
       saved.activity = previous?.activity ?? null;
-      if (photoDraft) {
-        try {
+      let savingPhotos = Boolean(photoDraft);
+      try {
+        if (photoDraft) {
           saved.photoPaths = await photos.save(saved.id, photoDraft, progress);
-        } catch (failure) {
-          await store.loadActivity([saved]);
-          restaurants = addOrReplace(saved);
-          editing = saved;
-          refreshOptions('area', areaFilter);
-          refreshOptions('genre', genreFilter);
-          render();
-          if (editor.open) {
-            byId('editor-title').textContent = 'お店を編集';
-            saveButton.textContent = '保存';
-            byId('restaurant-import').hidden = true;
-          }
-          const message = previous && !changed.size ? '写真の保存を確認できませんでした。'
-            : '店舗情報は保存しましたが、写真の保存を確認できませんでした。';
-          throw new PhotoSaveError(message + '写真を確認して再試行してください。別の画面で写真を編集した場合は、一覧を再読み込みしてください。', { cause: failure });
+          savingPhotos = false;
         }
+        if (saveVisit) {
+          await restaurantReviews.saveRecord(saved.id, visitOwner, visitDraft, hadVisit);
+          visitSaved = true;
+        }
+      } catch (failure) {
+        await store.loadActivity([saved]);
+        restaurants = addOrReplace(saved);
+        if (editor.open && userId === visitOwner) {
+          if (photoDraft && !savingPhotos) photos.open(saved.photoPaths);
+          editing = saved;
+          byId('editor-title').textContent = 'お店を編集';
+          saveButton.textContent = '保存';
+          byId('restaurant-import').hidden = true;
+        }
+        refreshOptions('area', areaFilter);
+        refreshOptions('genre', genreFilter);
+        render();
+        const message = savingPhotos
+          ? '店舗情報は保存済みです。写真の保存を確認できなかったため、写真を確認して再試行してください。'
+          : '店舗情報は保存済みです。訪問記録の保存を確認できなかったため、再試行してください。';
+        throw new PartialRestaurantSaveError(message, { cause: failure });
       }
       await store.loadActivity([saved]);
       return saved;
     },
     addOrReplace, editor, saveButton, formError, progress, '保存中…',
   );
+  if (visitSaved) void restaurantReviews.loadRatings(restaurants.map(({ id }) => id));
 });
 
 deleteForm.addEventListener('submit', async (event) => {
@@ -552,9 +616,16 @@ window.addEventListener('restaurant-auth-change', async (event) => {
   }
 });
 byId('cancel-restaurant').addEventListener('click', () => editor.close());
-editor.addEventListener('close', photos.reset);
+editor.addEventListener('close', () => {
+  if (editor.open) return;
+  visitRequest++;
+  editingVisit = null;
+  restaurantReviews.editorFields.fill(null);
+  photos.reset();
+});
 form.addEventListener('input', (event) => {
   if (event.target === invalidField) clearFormError();
+  if (basicsPanel.contains(event.target)) updateMissingBasics();
 });
 for (const dialog of [editor, deleteDialog]) {
   dialog.addEventListener('cancel', (event) => {

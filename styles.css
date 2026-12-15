@@ -292,6 +292,27 @@ dialog form { display: flex; flex-direction: column; max-height: min(840px, calc
 .compact-dialog { max-width: 450px; overflow-wrap: anywhere; }
 .login-fields, .import-fields { display: grid; gap: 13px; }
 .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.restaurant-url-section, .restaurant-manual-section, .restaurant-basics-section {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.restaurant-url-section { background: var(--field); }
+.restaurant-manual-section { margin-block: 12px; background: #25211c; }
+.restaurant-basics-section { background: #212329; }
+.restaurant-manual-section h3, .restaurant-basics-section > summary { font-weight: 700; }
+.restaurant-manual-section h3 span { color: var(--gold); margin-inline-end: .25em; }
+.restaurant-basics-section > summary { cursor: pointer; padding-block: 4px; }
+.restaurant-basics-section > summary span:first-child { color: #b8cae7; margin-inline-end: .25em; }
+.editor-section-help { color: var(--muted); font-size: .85rem; margin-block: 6px; }
+.basics-help { display: block; font-weight: 400; margin-bottom: 0; }
+.restaurant-basics-fields, .restaurant-manual-shared { margin-top: 15px; }
+.restaurant-manual-shared { border-top: 1px solid var(--line); padding-top: 10px; }
+.restaurant-manual-shared > .editor-section-help { margin-bottom: 0; }
+.restaurant-manual-section .embedded-visit-fields { border: 0; padding: 0; margin-top: 12px; }
+.basics-missing, .basic-field-missing {
+  display: inline-block; color: var(--muted); font-size: .75rem; font-weight: 500; margin-inline-start: .35em;
+}
 .wide { grid-column: 1 / -1; }
 fieldset { min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: 7px; }
 legend { font-size: .9rem; font-weight: 650; }

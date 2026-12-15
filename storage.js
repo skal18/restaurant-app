@@ -8,6 +8,7 @@ window.restaurantStore = (() => {
     latitude: 'latitude', longitude: 'longitude',
   };
   const numberFields = new Set(['tabelogRating', 'walk', 'lunch', 'dinner', 'noise', 'latitude', 'longitude']);
+  const ownRecordColumns = 'restaurant_id,rating,notes,actual_cost,visit_period,visited_on,share_notes';
 
   async function client() {
     const supabase = await window.restaurantSupabaseReady;
@@ -87,7 +88,13 @@ window.restaurantStore = (() => {
     changedFields,
 
     async ownRestaurantRecords(id) {
-      return await loadOwnRecords(id, 'restaurant_id,rating,notes,actual_cost,visit_period,visited_on,share_notes');
+      return await loadOwnRecords(id, ownRecordColumns);
+    },
+
+    async ownRestaurantRecord(id, userId) {
+      const supabase = await client();
+      return await result(supabase.from('restaurant_user_records').select(ownRecordColumns)
+        .eq('restaurant_id', id).eq('user_id', userId).maybeSingle());
     },
 
     async conciergeOwnRatings(id) {

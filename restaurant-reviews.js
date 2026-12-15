@@ -11,8 +11,9 @@ const restaurantReviews = (() => {
   const status = get('restaurant-review-status');
   const items = get('restaurant-review-items');
   const more = get('restaurant-review-more');
-  const noteSharing = form.elements.share_notes;
-  const noteVisibility = get('review-notes-visibility');
+  const fields = ['visited_on', 'visit_period', 'rating', 'actual_cost', 'notes'];
+  const ownFields = mountFields(get('user-record-fields'));
+  const editorFields = mountFields(get('restaurant-visit-fields'), 'restaurant-editor-');
   const ownSorts = ['rating', 'actual-low', 'actual-high'];
   let account = null;
   let own = new Map();
@@ -28,6 +29,56 @@ const restaurantReviews = (() => {
   let pending = false;
 
   function record(id) { return own.get(id); }
+
+  function mountFields(container, prefix = '') {
+    container.append(get('visit-record-fields-template').content.cloneNode(true));
+    for (const node of container.querySelectorAll('[id]')) node.id = prefix + node.id;
+    for (const attribute of ['aria-describedby', 'aria-labelledby']) {
+      for (const node of container.querySelectorAll(`[${attribute}]`)) {
+        node.setAttribute(attribute, prefix + node.getAttribute(attribute));
+      }
+    }
+    const sharing = container.querySelector('[name="share_notes"]');
+    const visibility = get(prefix + 'review-notes-visibility');
+    const drawVisibility = () => {
+      visibility.textContent = sharing.checked
+        ? '感想はログイン中の利用者が閲覧できます。'
+        : '感想は自分だけが閲覧できます。';
+    };
+    sharing.addEventListener('change', drawVisibility);
+    return {
+      fill(row) {
+        for (const key of fields) container.querySelector(`[name="${key}"]`).value = row?.[key] ?? '';
+        sharing.checked = Boolean(row?.share_notes);
+        drawVisibility();
+      },
+      read() {
+        const { elements } = container.closest('form');
+        const { rating, notes, actual_cost, visit_period, visited_on } = elements;
+        return {
+          rating: rating.value === '' ? null : Number(rating.value),
+          notes: notes.value.trim() || null,
+          actual_cost: actual_cost.value === '' ? null : Number(actual_cost.value),
+          visit_period: visit_period.value || null,
+          visited_on: visited_on.value || null,
+          share_notes: sharing.checked,
+        };
+      },
+    };
+  }
+
+  function changedEditorRecord(row, values) {
+    return Object.entries(values).some(([key, value]) => {
+      const baseline = row?.[key] ?? (key === 'share_notes' ? false : null);
+      return typeof value === 'number' && baseline != null ? value !== Number(baseline) : value !== baseline;
+    });
+  }
+
+  async function saveRecord(id, user, values, hasRecord) {
+    const row = await store.saveRestaurantRecord(id, user, values, hasRecord);
+    if (user === account) own.set(id, row);
+    return row;
+  }
   function average(id) { return Number(ratings.get(id)?.average_rating ?? -1); }
   function averageLabel(id) {
     const row = ratings.get(id);
@@ -131,7 +182,7 @@ const restaurantReviews = (() => {
     editing = null;
     if (dialog.open) dialog.close();
     form.reset();
-    drawNoteVisibility();
+    ownFields.fill(null);
     if (get('restaurant-details').open) get('restaurant-details').close();
     closeDetails();
     get('actual-cost-limit').closest('label').hidden = !id;
@@ -204,26 +255,14 @@ const restaurantReviews = (() => {
     form.reset();
     error.textContent = '';
     remove.hidden = !row;
-    if (row) {
-      for (const key of ['rating', 'notes', 'actual_cost', 'visit_period', 'visited_on']) {
-        form.elements[key].value = row[key] ?? '';
-      }
-      noteSharing.checked = row.share_notes;
-    }
-    drawNoteVisibility();
+    ownFields.fill(row);
     dialog.showModal();
-  }
-
-  function drawNoteVisibility() {
-    noteVisibility.textContent = noteSharing.checked
-      ? '感想はログイン中の利用者が閲覧できます。'
-      : '感想は自分だけが閲覧できます。';
   }
 
   async function persist(removeRecord) {
     if (!editing || editing.account !== account || pending) return;
     const target = editing;
-    const values = Object.fromEntries(new FormData(form));
+    const values = ownFields.read();
     pending = true;
     error.textContent = '';
     for (const button of form.querySelectorAll('button')) button.disabled = true;
@@ -233,15 +272,8 @@ const restaurantReviews = (() => {
         if (target !== editing) return;
         own.delete(target.restaurantId);
       } else {
-        const row = await store.saveRestaurantRecord(target.restaurantId, target.account, {
-          rating: values.rating === '' ? null : Number(values.rating),
-          notes: values.notes.trim() || null,
-          actual_cost: values.actual_cost === '' ? null : Number(values.actual_cost),
-          visit_period: values.visit_period || null, visited_on: values.visited_on || null,
-          share_notes: Boolean(values.share_notes),
-        }, target.hasRecord);
+        await saveRecord(target.restaurantId, target.account, values, target.hasRecord);
         if (target !== editing) return;
-        own.set(target.restaurantId, row);
       }
       dialog.close();
       openDetails(target.restaurantId);
@@ -257,7 +289,6 @@ const restaurantReviews = (() => {
   }
 
   form.addEventListener('submit', (event) => { event.preventDefault(); void persist(false); });
-  noteSharing.addEventListener('change', drawNoteVisibility);
   remove.addEventListener('click', () => {
     if (window.confirm('このお店の自分の記録を削除しますか？')) void persist(true);
   });
@@ -267,12 +298,13 @@ const restaurantReviews = (() => {
     if (dialog.open) return;
     editing = null;
     form.reset();
-    drawNoteVisibility();
+    ownFields.fill(null);
     error.textContent = '';
   });
   get('restaurant-details').addEventListener('close', () => {
     if (!get('restaurant-details').open) closeDetails();
   });
   more.addEventListener('click', loadReviews);
-  return { record, average, averageLabel, addRating, loadRatings, openDetails, setAccount };
+  return { record, average, averageLabel, addRating, loadRatings, openDetails, setAccount, editorFields,
+    changedEditorRecord, saveRecord, personalFieldNames: [...fields, 'share_notes'] };
 })();

@@ -47,7 +47,7 @@ const restaurantImport = (() => {
       let recognized = false;
       const values = Object.entries(fields).map(([key, aliases]) => {
         const source = [key, ...aliases].find((candidate) => Object.hasOwn(data, candidate));
-        if (source === undefined) return [key, ''];
+        if (source === undefined) return key === 'tabelogUrl' ? null : [key, ''];
         recognized = true;
         const value = data[source];
         if (value == null || (typeof value === 'string' && !value.trim())) return [key, ''];
@@ -62,7 +62,7 @@ const restaurantImport = (() => {
           throw new Error(aliases[0] + 'の形式や範囲を確認してください。');
         }
         return [key, valueText];
-      });
+      }).filter(Boolean);
       if (!recognized) throw new Error('店舗情報の項目が見つかりません。ChatGPT用プロンプトのキーを使用してください。');
 
       for (const [key, value] of values) {

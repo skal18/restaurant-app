@@ -286,85 +286,105 @@
 
     <dialog id="editor" aria-labelledby="editor-title">
       <form id="restaurant-form" novalidate>
-        <div class="dialog-heading"><h2 id="editor-title">お店を追加</h2></div>
+        <div class="dialog-heading"><h2 id="editor-title" tabindex="-1" autofocus>お店を追加</h2></div>
         <div class="dialog-body">
-          <details id="restaurant-import" class="restaurant-import" hidden>
-            <summary>店舗情報の一括入力</summary>
-            <div class="import-fields">
-              <p id="import-help">1店舗分のJSONを貼り付けてください。対象の欄に反映し、JSONにない項目は空欄にします。登録前に内容を確認・修正できます。</p>
-              <div class="actions">
-                <button type="button" id="copy-import-prompt" class="secondary">ChatGPT用プロンプトをコピー</button>
-              </div>
-              <label>店舗情報のJSON
-                <textarea id="restaurant-json" rows="4" spellcheck="false" aria-describedby="import-help" placeholder='{"name":"店名","area":"エリア"}'></textarea>
+          <section class="restaurant-url-section">
+            <label for="restaurant-tabelog-url">食べログURL</label>
+            <input id="restaurant-tabelog-url" name="tabelogUrl" type="url" placeholder="https://tabelog.com/..." inputmode="url">
+          </section>
+          <section class="restaurant-manual-section" aria-labelledby="restaurant-manual-title">
+            <h3 id="restaurant-manual-title"><span aria-hidden="true">✎</span> 自分で入力する情報</h3>
+            <p class="editor-section-help">訪問記録を入力し、写真・にぎやかさ・利用シーンを編集できます。</p>
+            <p id="restaurant-visit-fields-status" class="editor-section-help" role="status" hidden></p>
+            <fieldset id="restaurant-visit-fields" class="embedded-visit-fields" aria-label="自分の訪問記録"></fieldset>
+            <div class="form-grid restaurant-manual-shared">
+              <p class="wide editor-section-help">にぎやかさと利用シーンは店舗の共通情報として表示されます。</p>
+              <label class="wide">にぎやかさ
+                <select name="noise">
+                  <option value="">未設定</option>
+                  <option value="1">1 — とても静か</option>
+                  <option value="2">2 — やや静か</option>
+                  <option value="3">3 — ふつう</option>
+                  <option value="4">4 — やや賑やか</option>
+                  <option value="5">5 — とても賑やか</option>
+                </select>
               </label>
-              <label class="audit-source-option"><input type="checkbox" id="restaurant-import-ai">AIが作成した資料を使用（自己申告）</label>
-              <div class="actions">
-                <button type="button" id="apply-restaurant-json" class="secondary">フォームに反映</button>
-              </div>
-              <p id="import-message" class="import-message" role="status"></p>
-              <label id="manual-import-prompt" hidden>ChatGPT用プロンプト
-                <textarea id="import-prompt-text" rows="5" readonly></textarea>
+              <fieldset class="wide">
+                <legend>利用シーン</legend>
+                <div class="scenes">
+                  <label><input type="checkbox" name="scenes" value="一人">一人</label>
+                  <label><input type="checkbox" name="scenes" value="友達">友達</label>
+                  <label><input type="checkbox" name="scenes" value="デート">デート</label>
+                  <label><input type="checkbox" name="scenes" value="家族">家族</label>
+                </div>
+              </fieldset>
+            </div>
+            <section class="photo-editor" aria-labelledby="photo-editor-title">
+              <h3 id="photo-editor-title">写真</h3>
+              <p>JPEG・PNG・WebPの写真を最大10枚、1枚20 MBまで選べます。先頭が代表写真になり、保存した写真は誰でも閲覧できます。</p>
+              <label>写真を選択
+                <input id="restaurant-photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled>
               </label>
+              <p id="restaurant-photo-message" role="status"></p>
+              <ol id="restaurant-photo-preview" class="photo-preview" aria-label="写真のプレビューと並べ替え"></ol>
+            </section>
+          </section>
+          <details id="restaurant-basics" class="restaurant-basics-section">
+            <summary>
+              <span aria-hidden="true">✦</span> 店舗情報（自動補完） <span id="restaurant-basics-missing" class="basics-missing"></span>
+              <span class="editor-section-help basics-help">食べログURLをもとに自動補完します。基本的に入力は不要です。補完には時間がかかる場合があります。</span>
+            </summary>
+            <div class="restaurant-basics-fields">
+              <details id="restaurant-import" class="restaurant-import" hidden>
+                <summary>店舗情報の一括入力</summary>
+                <div class="import-fields">
+                  <p id="import-help">1店舗分のJSONを貼り付けてください。食べログURLの記載がなければ入力済みのURLを使います。そのほかの対象項目は、JSONに記載がなければ空欄にします。</p>
+                  <div class="actions">
+                    <button type="button" id="copy-import-prompt" class="secondary">ChatGPT用プロンプトをコピー</button>
+                  </div>
+                  <label>店舗情報のJSON
+                    <textarea id="restaurant-json" rows="4" spellcheck="false" aria-describedby="import-help" placeholder='{"name":"店名","area":"エリア"}'></textarea>
+                  </label>
+                  <label class="audit-source-option"><input type="checkbox" id="restaurant-import-ai">AIが作成した資料を使用（自己申告）</label>
+                  <div class="actions">
+                    <button type="button" id="apply-restaurant-json" class="secondary">フォームに反映</button>
+                  </div>
+                  <p id="import-message" class="import-message" role="status"></p>
+                  <label id="manual-import-prompt" hidden>ChatGPT用プロンプト
+                    <textarea id="import-prompt-text" rows="5" readonly></textarea>
+                  </label>
+                </div>
+              </details>
+              <div class="form-grid">
+                <label>店名
+                  <input id="restaurant-name" name="name" type="text">
+                </label>
+                <label>食べログの評価点
+                  <input name="tabelogRating" type="number" min="0" max="5" step="0.01" inputmode="decimal" placeholder="例 3.65">
+                </label>
+                <label>エリア<input name="area" type="text" list="area-options"></label>
+                <label>ジャンル<input name="genre" type="text" list="genre-options"></label>
+                <label>ジャンル詳細<input name="genreDetail" type="text"></label>
+                <label>最寄り駅<input name="station" type="text"></label>
+                <label>駅からの徒歩時間（分）<input name="walk" type="number" min="0" max="2147483647" step="any" inputmode="decimal"></label>
+                <label>ランチ参考予算（円）<input name="lunch" type="number" min="0" max="2147483647" step="1" inputmode="numeric"></label>
+                <label>ディナー参考予算（円）<input name="dinner" type="number" min="0" max="2147483647" step="1" inputmode="numeric"></label>
+                <label>営業時間<input name="hours" type="text"></label>
+                <label>定休日<input name="holiday" type="text"></label>
+                <label class="wide">住所<input name="address" type="text"></label>
+                <fieldset class="wide coordinate-fields" aria-describedby="coordinate-help">
+                  <legend>地図上の座標</legend>
+                  <p id="coordinate-help">緯度・経度を両方入力すると地図に表示されます。両方を空欄にして保存すると位置を消せます。手動の変更や削除は一括補完で上書きされません。</p>
+                  <div>
+                    <label>緯度<input name="latitude" type="number" min="-90" max="90" step="any"></label>
+                    <label>経度<input name="longitude" type="number" min="-180" max="180" step="any"></label>
+                  </div>
+                </fieldset>
+              </div>
+              <datalist id="area-options"></datalist>
+              <datalist id="genre-options"></datalist>
             </div>
           </details>
-          <div class="form-grid">
-            <label>店名 <span id="restaurant-name-required" class="required">必須</span>
-              <input id="restaurant-name" name="name" type="text" required autofocus>
-            </label>
-            <label>食べログの評価点
-              <input name="tabelogRating" type="number" min="0" max="5" step="0.01" inputmode="decimal" placeholder="例 3.65">
-            </label>
-            <label>エリア<input name="area" type="text" list="area-options"></label>
-            <label>ジャンル<input name="genre" type="text" list="genre-options"></label>
-            <label>ジャンル詳細<input name="genreDetail" type="text"></label>
-            <label>最寄り駅<input name="station" type="text"></label>
-            <label>駅からの徒歩時間（分）<input name="walk" type="number" min="0" max="2147483647" step="any" inputmode="decimal"></label>
-            <label>ランチ参考予算（円）<input name="lunch" type="number" min="0" max="2147483647" step="1" inputmode="numeric"></label>
-            <label>ディナー参考予算（円）<input name="dinner" type="number" min="0" max="2147483647" step="1" inputmode="numeric"></label>
-            <label class="wide">賑やかさ
-              <select name="noise">
-                <option value="">未設定</option>
-                <option value="1">1 — とても静か</option>
-                <option value="2">2 — やや静か</option>
-                <option value="3">3 — ふつう</option>
-                <option value="4">4 — やや賑やか</option>
-                <option value="5">5 — とても賑やか</option>
-              </select>
-            </label>
-            <fieldset class="wide">
-              <legend>利用シーン</legend>
-              <div class="scenes">
-                <label><input type="checkbox" name="scenes" value="一人">一人</label>
-                <label><input type="checkbox" name="scenes" value="友達">友達</label>
-                <label><input type="checkbox" name="scenes" value="デート">デート</label>
-                <label><input type="checkbox" name="scenes" value="家族">家族</label>
-              </div>
-            </fieldset>
-            <label>営業時間<input name="hours" type="text"></label>
-            <label>定休日<input name="holiday" type="text"></label>
-            <label class="wide">住所<input name="address" type="text"></label>
-            <fieldset class="wide coordinate-fields" aria-describedby="coordinate-help">
-              <legend>地図上の座標</legend>
-              <p id="coordinate-help">緯度・経度を両方入力すると地図に表示されます。両方を空欄にして保存すると位置を消せます。手動の変更や削除は一括補完で上書きされません。</p>
-              <div>
-                <label>緯度<input name="latitude" type="number" min="-90" max="90" step="any"></label>
-                <label>経度<input name="longitude" type="number" min="-180" max="180" step="any"></label>
-              </div>
-            </fieldset>
-            <label class="wide">食べログのURL<input name="tabelogUrl" type="url" placeholder="https://tabelog.com/..." inputmode="url"></label>
-          </div>
-          <datalist id="area-options"></datalist>
-          <datalist id="genre-options"></datalist>
-          <section class="photo-editor" aria-labelledby="photo-editor-title">
-            <h3 id="photo-editor-title">写真</h3>
-            <p>JPEG・PNG・WebPの写真を最大10枚、1枚20 MBまで選べます。先頭が代表写真になり、保存した写真は誰でも閲覧できます。</p>
-            <label>写真を選択
-              <input id="restaurant-photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled>
-            </label>
-            <p id="restaurant-photo-message" role="status"></p>
-            <ol id="restaurant-photo-preview" class="photo-preview" aria-label="写真のプレビューと並べ替え"></ol>
-          </section>
         </div>
         <div class="dialog-footer">
           <p id="restaurant-error" class="error" role="alert"></p>
@@ -408,35 +428,39 @@
       </form>
     </dialog>
 
+    <template id="visit-record-fields-template">
+      <div class="form-grid">
+        <label>訪問日<input name="visited_on" type="date" min="0001-01-01" max="9999-12-31"></label>
+        <label>訪問時間帯
+          <select name="visit_period" aria-describedby="review-cost-visibility">
+            <option value="">未設定</option><option value="lunch">ランチ</option>
+            <option value="dinner">ディナー</option><option value="other">その他</option>
+          </select>
+        </label>
+        <label>自分の評価（5点満点）
+          <input name="rating" type="number" min="0" max="5" step="0.1" inputmode="decimal" placeholder="例 4.5">
+        </label>
+        <label>実際に使った金額（円）
+          <input name="actual_cost" type="number" min="0" max="2147483647" step="1" inputmode="numeric" aria-describedby="review-cost-visibility">
+          <span id="review-cost-visibility" class="card-meta">入力した支払額は、利用時間帯とともに他のログインユーザーにも表示されます。</span>
+        </label>
+        <label class="wide">感想・メモ<textarea name="notes" rows="4"></textarea></label>
+      </div>
+      <section class="review-visibility" aria-labelledby="review-visibility-title">
+        <h3 id="review-visibility-title">保存後の公開範囲</h3>
+        <p><strong>星評価</strong>はログイン中の利用者に表示され、平均と人数は誰でも閲覧できます。</p>
+        <p><strong>実際の支払額・利用時間帯</strong>は、支払額を入力するとログイン中の利用者に表示されます。</p>
+        <label class="review-share"><input name="share_notes" type="checkbox" aria-describedby="review-notes-visibility">感想をログイン中の利用者に共有する</label>
+        <p id="review-notes-visibility" aria-live="polite">感想は自分だけが閲覧できます。</p>
+        <p><strong>訪問日</strong>は自分だけが閲覧できます。</p>
+      </section>
+    </template>
+
     <dialog id="user-record-dialog" class="user-record-dialog" aria-labelledby="user-record-title">
       <form id="user-record-form">
         <div class="dialog-heading"><h2 id="user-record-title">自分の記録</h2></div>
         <div class="dialog-body">
-          <div class="form-grid">
-            <label>星評価（5点満点）
-              <input name="rating" type="number" min="0" max="5" step="0.1" inputmode="decimal" placeholder="例 4.5">
-            </label>
-            <label>実際に支払った金額（円）
-              <input name="actual_cost" type="number" min="0" max="2147483647" step="1" inputmode="numeric" aria-describedby="review-cost-visibility">
-              <span id="review-cost-visibility" class="card-meta">入力した支払額は、利用時間帯とともに他のログインユーザーにも表示されます。</span>
-            </label>
-            <label>利用時間帯
-              <select name="visit_period" aria-describedby="review-cost-visibility">
-                <option value="">未設定</option><option value="lunch">ランチ</option>
-                <option value="dinner">ディナー</option><option value="other">その他</option>
-              </select>
-            </label>
-            <label>訪問日<input name="visited_on" type="date" min="0001-01-01" max="9999-12-31"></label>
-            <label class="wide">感想<textarea name="notes" rows="4"></textarea></label>
-          </div>
-          <section class="review-visibility" aria-labelledby="review-visibility-title">
-            <h3 id="review-visibility-title">保存後の公開範囲</h3>
-            <p><strong>星評価</strong>はログイン中の利用者に表示され、平均と人数は誰でも閲覧できます。</p>
-            <p><strong>実際の支払額・利用時間帯</strong>は、支払額を入力するとログイン中の利用者に表示されます。</p>
-            <label class="review-share"><input name="share_notes" type="checkbox" aria-describedby="review-notes-visibility">感想をログイン中の利用者に共有する</label>
-            <p id="review-notes-visibility" aria-live="polite">感想は自分だけが閲覧できます。</p>
-            <p><strong>訪問日</strong>は自分だけが閲覧できます。</p>
-          </section>
+          <div id="user-record-fields"></div>
         </div>
         <div class="dialog-footer">
           <p id="user-record-error" class="error" role="alert"></p>
