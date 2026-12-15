@@ -38,6 +38,7 @@
     </header>
     <main class="shell">
       <p id="auth-error" class="error" role="alert"></p>
+      <p id="auth-notice" role="status" hidden></p>
       <section id="shared-restaurant" class="shared-restaurant" aria-label="共有された店舗" hidden>
         <p id="shared-restaurant-status" role="status"></p>
         <div class="actions">
@@ -225,6 +226,7 @@
           <label>パスワード
             <input name="password" type="password" autocomplete="current-password" required>
           </label>
+          <button type="button" id="forgot-password" class="secondary">パスワードを忘れた方</button>
           <a class="privacy-dialog-link" href="privacy.html">プライバシーとセキュリティ</a>
         </div>
         <div class="dialog-footer">
@@ -232,6 +234,44 @@
           <div class="actions">
             <button type="button" id="cancel-login" class="secondary">キャンセル</button>
             <button type="submit" id="submit-login" class="primary">ログイン</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="reset-request-dialog" class="compact-dialog" aria-labelledby="reset-request-title">
+      <form id="reset-request-form" method="dialog">
+        <div class="dialog-heading"><h2 id="reset-request-title">パスワード再設定</h2></div>
+        <div class="dialog-body login-fields">
+          <label>メールアドレス<input name="email" type="email" autocomplete="email" required autofocus></label>
+        </div>
+        <div class="dialog-footer">
+          <p id="reset-request-status" role="status"></p>
+          <div class="actions">
+            <button type="button" id="close-reset-request" class="secondary">閉じる</button>
+            <button type="submit" id="send-reset-request" class="primary">再設定メールを送る</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="password-dialog" class="compact-dialog" aria-labelledby="password-title">
+      <form id="password-form" method="dialog">
+        <div class="dialog-heading"><h2 id="password-title">パスワードの設定</h2></div>
+        <div class="dialog-body login-fields">
+          <p id="password-account"></p>
+          <label>新しいパスワード
+            <input name="password" type="password" autocomplete="new-password" minlength="8" required autofocus>
+          </label>
+          <label>新しいパスワード（確認）
+            <input name="confirmation" type="password" autocomplete="new-password" minlength="8" required>
+          </label>
+        </div>
+        <div class="dialog-footer">
+          <p id="password-error" class="error" role="alert"></p>
+          <div class="actions">
+            <button type="button" id="cancel-password" class="secondary">キャンセル</button>
+            <button type="submit" id="save-password" class="primary">パスワードを保存</button>
           </div>
         </div>
       </form>

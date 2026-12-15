@@ -5,6 +5,7 @@
   function initializeClient() {
     window.restaurantSupabase = window.supabase.createClient(projectUrl, publishableKey, {
       auth: {
+        flowType: 'implicit',
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
@@ -12,6 +13,16 @@
     });
     return window.restaurantSupabase;
   }
+
+  window.createRestaurantPasswordAuth = () => window.supabase.createClient(projectUrl, publishableKey, {
+    auth: {
+      flowType: 'implicit',
+      storageKey: 'restaurant-password-link',
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  }).auth;
 
   // The CDN loads independently of the local restaurant app.
   const sdk = new Promise((resolve, reject) => {

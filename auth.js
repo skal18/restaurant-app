@@ -15,11 +15,80 @@
   const profileStatus = document.getElementById('profile-status');
   const profileSubmit = document.getElementById('save-profile');
   const profileClose = document.getElementById('close-profile');
+  const forgotPassword = document.getElementById('forgot-password');
+  const resetDialog = document.getElementById('reset-request-dialog');
+  const resetForm = document.getElementById('reset-request-form');
+  const resetStatus = document.getElementById('reset-request-status');
+  const resetSubmit = document.getElementById('send-reset-request');
+  const resetClose = document.getElementById('close-reset-request');
+  const passwordDialog = document.getElementById('password-dialog');
+  const passwordForm = document.getElementById('password-form');
+  const passwordError = document.getElementById('password-error');
+  const passwordSubmit = document.getElementById('save-password');
+  const passwordCancel = document.getElementById('cancel-password');
+  const authNotice = document.getElementById('auth-notice');
   let auth;
+  let passwordAuth;
+  const callback = takePasswordCallback();
+  const expiredLink = 'リンクが期限切れ、使用済み、または無効です。「パスワードを忘れた方」から新しいリンクを送信してください。';
   let loginPending = false;
   let activeUser = null;
   let profileRequest = 0;
   let profileSaving = false;
+
+  function takePasswordCallback() {
+    const url = new URL(window.location.href);
+    const hash = new URLSearchParams(url.hash.slice(1));
+    const type = hash.get('type') ?? url.searchParams.get('type');
+    const hasCallback = ['invite', 'recovery'].includes(type)
+      || ['access_token', 'refresh_token', 'error_code', 'error_description'].some(
+        (key) => hash.has(key) || url.searchParams.has(key));
+    if (!hasCallback) return null;
+
+    const accessToken = hash.get('access_token');
+    const refreshToken = hash.get('refresh_token');
+    const valid = ['invite', 'recovery'].includes(hash.get('type')) && accessToken && refreshToken
+      && ![hash, url.searchParams].some((params) => params.has('error') || params.has('error_code'));
+    for (const key of ['access_token', 'refresh_token', 'provider_token', 'provider_refresh_token',
+      'expires_at', 'expires_in', 'token_type', 'token', 'token_hash', 'type', 'code',
+      'error', 'error_code', 'error_description']) {
+      hash.delete(key);
+      url.searchParams.delete(key);
+    }
+    url.hash = hash.toString();
+    window.history.replaceState(window.history.state, '', url);
+    return { type, tokens: valid ? { access_token: accessToken, refresh_token: refreshToken } : null };
+  }
+
+  async function openPasswordForm(link) {
+    if (!link.tokens) {
+      authError.textContent = expiredLink;
+      return;
+    }
+    const { access_token, refresh_token } = link.tokens;
+    link.tokens = null;
+    try {
+      const linkAuth = window.createRestaurantPasswordAuth();
+      const { data: identity, error: identityError } = await linkAuth.getUser(access_token);
+      if (identityError) throw identityError;
+      const { data, error } = await linkAuth.refreshSession({ refresh_token });
+      if (error) throw error;
+      if (!identity.user || data.session?.user?.id !== identity.user.id) throw new Error();
+
+      passwordAuth = linkAuth;
+      passwordForm.reset();
+      passwordError.textContent = '';
+      document.getElementById('password-title').textContent = link.type === 'invite' ? '初回パスワードの設定' : 'パスワード再設定';
+      document.getElementById('password-account').textContent = identity.user.email ?? '';
+      if (dialog.open) dialog.close();
+      if (resetDialog.open) resetDialog.close();
+      passwordDialog.showModal();
+    } catch (error) {
+      authError.textContent = error?.name === 'AuthRetryableFetchError'
+        ? '認証を確認できませんでした。通信環境を確認し、メールのリンクを開き直してください。'
+        : expiredLink;
+    }
+  }
 
   function displaySession(session) {
     const nextUser = session?.user?.id ?? null;
@@ -53,6 +122,101 @@
     if (loginPending) event.preventDefault();
   });
   dialog.addEventListener('close', () => form.reset());
+
+  forgotPassword.addEventListener('click', () => {
+    if (!auth || loginPending) return;
+    resetForm.reset();
+    resetForm.elements.email.value = form.elements.email.value.trim();
+    resetStatus.textContent = '';
+    resetStatus.classList.remove('error');
+    dialog.close();
+    resetDialog.showModal();
+  });
+  resetClose.addEventListener('click', () => resetDialog.close());
+  resetDialog.addEventListener('cancel', (event) => {
+    if (resetSubmit.disabled) event.preventDefault();
+  });
+  resetDialog.addEventListener('close', () => {
+    resetForm.reset();
+    if (!loginButton.hidden) loginButton.focus();
+  });
+  resetForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!auth || resetSubmit.disabled) return;
+    resetClose.disabled = resetSubmit.disabled = true;
+    resetStatus.classList.remove('error');
+    resetStatus.textContent = '送信中…';
+    try {
+      const { error } = await auth.resetPasswordForEmail(resetForm.elements.email.value.trim(), {
+        redirectTo: new URL('./', window.location.href).href,
+      });
+      if (error && error.code !== 'user_not_found') throw error;
+      resetStatus.textContent = 'このメールアドレスで再設定できる場合は、メールが届きます。';
+    } catch (error) {
+      resetStatus.classList.add('error');
+      resetStatus.textContent = error?.status === 429
+        ? '送信回数の上限に達しました。時間をおいてお試しください。'
+        : '再設定メールを送信できませんでした。時間をおいてお試しください。';
+    } finally {
+      resetClose.disabled = resetSubmit.disabled = false;
+    }
+  });
+
+  passwordCancel.addEventListener('click', () => passwordDialog.close());
+  passwordDialog.addEventListener('cancel', (event) => {
+    if (passwordSubmit.disabled) event.preventDefault();
+  });
+  passwordDialog.addEventListener('close', () => {
+    passwordAuth = null;
+    passwordForm.reset();
+    document.getElementById('password-account').textContent = '';
+  });
+  passwordForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!passwordAuth || passwordSubmit.disabled) return;
+    const password = passwordForm.elements.password.value;
+    if (Array.from(password).length < 8 || password !== passwordForm.elements.confirmation.value) {
+      passwordError.textContent = Array.from(password).length < 8
+        ? 'パスワードは8文字以上で入力してください。'
+        : '確認用パスワードが一致しません。';
+      return;
+    }
+    passwordCancel.disabled = passwordSubmit.disabled = true;
+    passwordError.textContent = '';
+    try {
+      const { error } = await passwordAuth.updateUser({ password });
+      if (error) throw error;
+      authNotice.hidden = false;
+      authNotice.textContent = 'パスワードを設定しました。設定したパスワードでログインできます。';
+      try {
+        const { data } = await passwordAuth.getSession();
+        const session = data.session;
+        if (session) {
+          const { error: signInError } = await auth.setSession({
+            access_token: session.access_token, refresh_token: session.refresh_token,
+          });
+          if (!signInError) authNotice.textContent = 'パスワードを設定しました。';
+        }
+      } catch {
+        // The password was saved even if establishing the normal session fails.
+      }
+      passwordDialog.close();
+      (loginButton.hidden ? logoutButton : loginButton).focus();
+    } catch (error) {
+      if (['session_not_found', 'refresh_token_not_found', 'refresh_token_already_used', 'bad_jwt'].includes(error?.code)
+          || error?.status === 401 || error?.name === 'AuthSessionMissingError') {
+        passwordDialog.close();
+        authError.textContent = expiredLink;
+      } else {
+        passwordError.textContent = error?.code === 'same_password' ? '現在とは異なるパスワードを入力してください。'
+          : error?.code === 'weak_password' ? '別の、より強いパスワードを入力してください。'
+          : 'パスワードを保存できませんでした。時間をおいてお試しください。';
+      }
+    } finally {
+      passwordForm.reset();
+      passwordCancel.disabled = passwordSubmit.disabled = false;
+    }
+  });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -170,5 +334,6 @@
     }
     auth = client.auth;
     auth.onAuthStateChange((_event, session) => displaySession(session));
+    if (callback) void openPasswordForm(callback);
   });
 })();
