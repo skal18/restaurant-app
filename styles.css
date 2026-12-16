@@ -385,6 +385,7 @@ input[type="checkbox"] { accent-color: var(--gold); width: 1rem; height: 1rem; m
 .concierge-dialog { width: min(790px, calc(100% - 28px)); }
 .concierge-body { display: grid; gap: 14px; }
 .concierge-body fieldset { padding: 10px 12px 12px; }
+#concierge-status:empty { display: none; }
 .concierge-disclosure { border-inline-start: 2px solid var(--gold); padding-inline-start: 10px; font-size: .84rem; }
 .concierge-disclosure a { display: inline-block; margin-inline-start: .45rem; color: var(--gold); }
 .concierge-consent { display: flex; align-items: center; gap: 9px; margin: 12px 0; }

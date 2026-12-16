@@ -155,14 +155,8 @@
           <button type="button" id="concierge-close" class="secondary">閉じる</button>
         </div>
         <div class="dialog-body concierge-body">
-          <label>提案モード
-            <select name="mode">
-              <option value="registered">登録済みのお店から探す</option>
-              <option value="discover">新しいお店を開拓する</option>
-            </select>
-          </label>
           <fieldset id="concierge-conditions">
-            <legend>希望条件（すべて任意）</legend>
+            <legend>登録済みのお店を探す条件（すべて任意）</legend>
             <div class="form-grid">
               <label>エリア・最寄り駅<input name="location" maxlength="120" placeholder="例 中目黒駅"></label>
               <label>一緒に行く相手
@@ -183,7 +177,6 @@
             <p class="card-meta">利用上限は1人1日50回、サイト全体で1日300回・直近60秒で15回です。</p>
             <div class="actions"><button id="concierge-gemini" type="submit" class="primary" disabled>アプリ内で提案を受ける</button></div>
           </div>
-          <p id="concierge-discover-note" class="card-meta" hidden>採用したGeminiモデルの無料APIではウェブ検索を利用できないため、新しいお店の開拓にはChatGPTを使います。</p>
           <p id="concierge-status" class="card-meta" role="status"></p>
           <div id="concierge-results" class="concierge-results" aria-label="Geminiの提案" hidden></div>
           <details id="concierge-fallback" hidden>
