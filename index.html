@@ -13,6 +13,7 @@
     <script src="storage.js" defer></script>
     <script src="restaurant-photos.js" defer></script>
     <script src="tabelog-url.js" defer></script>
+    <script src="restaurant-validation.js" defer></script>
     <script src="restaurant-map.js" defer></script>
     <script src="restaurant-history.js" defer></script>
     <script src="restaurant-reviews.js" defer></script>
@@ -450,7 +451,7 @@
     </template>
 
     <dialog id="user-record-dialog" class="user-record-dialog" aria-labelledby="user-record-title">
-      <form id="user-record-form">
+      <form id="user-record-form" novalidate>
         <div class="dialog-heading"><h2 id="user-record-title">自分の記録</h2></div>
         <div class="dialog-body">
           <div id="user-record-fields"></div>
@@ -486,7 +487,7 @@
         <p id="enrichment-setup" class="error" role="status" hidden>SupabaseのSQL Editorで add_restaurant_enrichment.sql を実行したあと、一覧を再読み込みしてください。</p>
         <form id="draft-form" novalidate>
           <h3>URLで仮登録</h3>
-          <label>食べログの店舗URL<input type="url" id="draft-url" maxlength="2048" placeholder="https://tabelog.com/..." required autofocus></label>
+          <label>食べログの店舗URL<input type="url" id="draft-url" placeholder="https://tabelog.com/..." required autofocus></label>
           <div class="actions"><button type="submit" class="primary">仮登録する</button></div>
           <p id="draft-message" role="status"></p>
         </form>

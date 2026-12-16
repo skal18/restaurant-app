@@ -3,6 +3,10 @@
   const draftForm = byId('draft-form');
   const draftUrl = byId('draft-url');
   const draftMessage = byId('draft-message');
+  const draftValidation = restaurantValidation.attach(draftForm, {
+    locked: () => saving,
+    rules: () => new Map([[draftUrl, restaurantValidation.tabelogError(draftUrl, { maxLength: 2048 })]]),
+  });
   const exportText = byId('enrichment-export');
   const copy = byId('enrichment-copy');
   const download = byId('enrichment-download');
@@ -112,6 +116,7 @@
     if (!canEdit || !loaded || loading || saving) return;
     draftForm.reset();
     draftUrl.value = url;
+    draftValidation.reset();
     importForm.reset();
     coordinateForm.reset();
     setMessage(coordinateStatus, '');
@@ -159,14 +164,9 @@
 
   draftForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!canEdit || loading || saving) return;
+    if (!canEdit || loading || saving || !draftValidation.validate()) return;
     const url = draftUrl.value.trim();
     const key = tabelogShopKey(url);
-    if (!key || !safeUrl(url) || url.length > 2048) {
-      setMessage(draftMessage, '食べログの店舗ページのURLを入力してください。', true);
-      draftUrl.focus();
-      return;
-    }
     if (restaurants.some((restaurant) => tabelogShopKey(restaurant.tabelogUrl) === key)) {
       setMessage(draftMessage, '同じ食べログの店舗がすでに登録されています。', true);
       if (tabelogShopKey(sharedUrl) === key) clearShare();
@@ -188,6 +188,7 @@
     } finally {
       saving = false;
       unlock();
+      draftValidation.refresh();
     }
     if (saved) {
       await loadRestaurants();

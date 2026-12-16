@@ -322,6 +322,8 @@ input[type="checkbox"] { accent-color: var(--gold); width: 1rem; height: 1rem; m
 .required { margin-left: 3px; font-size: .72rem; color: var(--gold); }
 .error { color: var(--danger); font-size: .87rem; font-weight: 600; margin-bottom: 8px; }
 .error:empty, .import-message:empty, #restaurant-photo-message:empty { display: none; }
+.field-validation-error { display: block; margin-top: .25rem; color: var(--danger); font-size: .875rem; line-height: 1.5; }
+.field-validation-error:empty { display: none; }
 .restaurant-import {
   margin-bottom: 16px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: #24211d;
 }

@@ -27,6 +27,7 @@ const restaurantReviews = (() => {
   let offset = 0;
   let editing = null;
   let pending = false;
+  const validation = restaurantValidation.attach(form, { locked: () => pending });
 
   function record(id) { return own.get(id); }
 
@@ -256,11 +257,12 @@ const restaurantReviews = (() => {
     error.textContent = '';
     remove.hidden = !row;
     ownFields.fill(row);
+    validation.reset();
     dialog.showModal();
   }
 
   async function persist(removeRecord) {
-    if (!editing || editing.account !== account || pending) return;
+    if (!editing || editing.account !== account || pending || (!removeRecord && !validation.validate())) return;
     const target = editing;
     const values = ownFields.read();
     pending = true;
@@ -285,6 +287,7 @@ const restaurantReviews = (() => {
     } finally {
       pending = false;
       for (const button of form.querySelectorAll('button')) button.disabled = false;
+      validation.refresh();
     }
   }
 

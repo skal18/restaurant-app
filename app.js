@@ -47,8 +47,7 @@ let editing = null;
 let editingVisit = null;
 let visitRequest = 0;
 let deleting = null;
-let invalidField = null;
-let invalidDescription = null;
+let visitLoading = false;
 let saving = false;
 let userId = null;
 let permissionRequest = 0;
@@ -56,6 +55,30 @@ let checkingPermissions = false;
 let canEdit = false;
 let loading = false;
 let loaded = false;
+
+const editorValidation = restaurantValidation.attach(form, {
+  locked: () => visitLoading || saving,
+  rules() {
+    const { name, latitude, longitude } = form.elements;
+    const errors = new Map();
+    const url = urlInput.value.trim();
+    const urlError = restaurantValidation.tabelogError(urlInput, { allowLegacy: editing?.name && editing.tabelogUrl === url });
+    if (urlError) errors.set(urlInput, urlError);
+    if (!name.value.trim()) {
+      if (editing?.name) errors.set(name, '店名を入力してください。');
+      else if (!url) errors.set(urlInput, '食べログの店舗URLを入力するか、「店舗情報（自動補完）」に店名を入力してください。');
+    }
+    if (latitude.value && !longitude.value && !longitude.validity.badInput) {
+      errors.set(longitude, '緯度と経度を両方入力するか、両方を空欄にしてください。');
+    }
+    if (longitude.value && !latitude.value && !latitude.validity.badInput) {
+      errors.set(latitude, '緯度と経度を両方入力するか、両方を空欄にしてください。');
+    }
+    return errors;
+  },
+  showEmptyError: (field, touched) => field === urlInput ? touched.has(form.elements.name)
+    : field === form.elements.latitude || field === form.elements.longitude,
+});
 
 class PartialRestaurantSaveError extends Error {}
 
@@ -335,26 +358,6 @@ function render() {
   restaurantMap.update(shown, loaded);
 }
 
-function clearFormError() {
-  formError.textContent = '';
-  if (invalidField) {
-    invalidField.removeAttribute('aria-invalid');
-    if (invalidDescription) invalidField.setAttribute('aria-describedby', invalidDescription);
-    else invalidField.removeAttribute('aria-describedby');
-    invalidField = null;
-  }
-}
-
-function showFieldError(field, message) {
-  invalidField = field;
-  invalidDescription = field.getAttribute('aria-describedby');
-  field.setAttribute('aria-invalid', 'true');
-  field.setAttribute('aria-describedby', [invalidDescription, formError.id].filter(Boolean).join(' '));
-  formError.textContent = message;
-  if (basicsPanel.contains(field)) basicsPanel.open = true;
-  field.focus();
-}
-
 function updateMissingBasics() {
   for (const { input, badge } of basicFields) badge.hidden = Boolean(input.value.trim());
   const missing = basicFields.filter(({ badge }) => !badge.hidden).length;
@@ -367,7 +370,8 @@ async function prepareVisitFields(restaurant) {
   restaurantReviews.editorFields.fill(null);
   visitFields.disabled = Boolean(restaurant);
   visitFieldsStatus.hidden = !restaurant;
-  saveButton.disabled = Boolean(restaurant);
+  visitLoading = Boolean(restaurant);
+  editorValidation.reset();
   if (!restaurant) return;
   visitFieldsStatus.textContent = '自分の訪問記録を読み込み中…';
   try {
@@ -382,7 +386,10 @@ async function prepareVisitFields(restaurant) {
       visitFieldsStatus.textContent = '訪問記録を読み込めませんでした。訪問記録を編集する場合は、この画面を開き直してください。';
     }
   } finally {
-    if (request === visitRequest && editor.open) saveButton.disabled = false;
+    if (request === visitRequest && editor.open) {
+      visitLoading = false;
+      editorValidation.refresh();
+    }
   }
 }
 
@@ -391,7 +398,7 @@ function openEditor(restaurant = null) {
   editing = restaurant;
   form.reset();
   basicsPanel.open = false;
-  clearFormError();
+  formError.textContent = '';
   const importPanel = byId('restaurant-import');
   importPanel.hidden = Boolean(restaurant);
   importPanel.open = false;
@@ -457,8 +464,8 @@ async function persist(operation, applyResult, dialog, submitButton, error, prog
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!canEdit || saving || saveButton.disabled) return;
-  clearFormError();
+  if (!canEdit || saving || visitLoading || !editorValidation.validate()) return;
+  formError.textContent = '';
   if (photos.isProcessing()) {
     formError.textContent = '写真のプレビューができてから保存してください。';
     return;
@@ -470,31 +477,8 @@ form.addEventListener('submit', async (event) => {
     restaurant[field] = restaurant[field] === '' ? null : Number(restaurant[field]);
   }
   restaurant.scenes = data.getAll('scenes');
-  if (editing?.name && !restaurant.name) {
-    showFieldError(form.elements.name, '店名を入力してください。');
-    return;
-  }
-  if (!restaurant.name && !tabelogShopKey(restaurant.tabelogUrl)) {
-    showFieldError(urlInput, '食べログの店舗URLを入力するか、「店舗情報（自動補完）」を開いて店名を入力してください。');
-    return;
-  }
   const previous = editing;
   const changed = new Set(previous ? store.changedFields(previous, restaurant) : Object.keys(restaurant));
-  const invalid = [...form.elements].find((field) => field.willValidate
-    && (field.validity.badInput || ((changed.has(field.name) || visitFields.contains(field)) && !field.validity.valid)));
-  if (invalid) {
-    showFieldError(invalid, invalid.validationMessage);
-    return;
-  }
-  if ((restaurant.latitude === null) !== (restaurant.longitude === null)) {
-    const missing = restaurant.latitude === null ? form.elements.latitude : form.elements.longitude;
-    showFieldError(missing, '緯度と経度を両方入力するか、両方を空欄にしてください。');
-    return;
-  }
-  if (changed.has('tabelogUrl') && restaurant.tabelogUrl && !safeUrl(restaurant.tabelogUrl)) {
-    showFieldError(form.elements.tabelogUrl, 'http:// または https:// で始まるURLを入力してください。');
-    return;
-  }
   const photoDraft = photos.changes();
   const visitDraft = visitFields.disabled ? null : restaurantReviews.editorFields.read();
   const saveVisit = visitDraft && restaurantReviews.changedEditorRecord(editingVisit, visitDraft);
@@ -619,12 +603,12 @@ byId('cancel-restaurant').addEventListener('click', () => editor.close());
 editor.addEventListener('close', () => {
   if (editor.open) return;
   visitRequest++;
+  visitLoading = false;
   editingVisit = null;
   restaurantReviews.editorFields.fill(null);
   photos.reset();
 });
 form.addEventListener('input', (event) => {
-  if (event.target === invalidField) clearFormError();
   if (basicsPanel.contains(event.target)) updateMissingBasics();
 });
 for (const dialog of [editor, deleteDialog]) {
