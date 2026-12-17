@@ -95,6 +95,31 @@ const restaurantReviews = (() => {
     if (label) title.append(element('span', label, 'personal-rating'));
   }
 
+  function cardRating(id) {
+    const row = ratings.get(id);
+    const panel = element('div', undefined, 'card-rating');
+    panel.append(element('span', '平均評価', 'card-rating-label'));
+
+    const score = element('span', undefined, 'card-rating-score');
+    const star = element('span', '★', 'card-rating-star');
+    star.setAttribute('aria-hidden', 'true');
+    score.append(star, element('span', row ? Number(row.average_rating).toFixed(1) : '—'));
+    panel.append(score);
+    const count = row ? '評価 ' + row.rating_count + '人'
+      : ratingsState === 'ready' ? '評価 0人'
+      : ratingsState === 'error' ? '取得できません' : '読み込み中…';
+    panel.append(element('span', count, 'card-rating-count'));
+
+    if (account) {
+      const rating = record(id)?.rating;
+      const ownLabel = rating != null ? Number(rating).toFixed(1)
+        : ownState === 'ready' ? '未評価'
+        : ownState === 'error' ? '取得できません' : '読み込み中…';
+      panel.append(element('span', '自分：' + ownLabel, 'card-rating-own'));
+    }
+    return panel;
+  }
+
   function drawRatingSummary() {
     if (!restaurantId) return;
     const title = get('restaurant-details-title-row');
@@ -308,6 +333,6 @@ const restaurantReviews = (() => {
     if (!get('restaurant-details').open) closeDetails();
   });
   more.addEventListener('click', loadReviews);
-  return { record, average, averageLabel, addRating, loadRatings, openDetails, setAccount, editorFields,
+  return { record, average, averageLabel, addRating, cardRating, loadRatings, openDetails, setAccount, editorFields,
     changedEditorRecord, saveRecord, personalFieldNames: [...fields, 'share_notes'] };
 })();

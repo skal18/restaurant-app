@@ -247,6 +247,18 @@ label > :is(input:not([type="checkbox"]), select, textarea) { display: block; ma
 .badge { background: #141311ee; border-color: #a58c615e; color: #eee2cf; font-weight: 650; }
 .incomplete-tag { justify-self: start; background: #32261bea; border-color: #947447; color: #f0d5ad; }
 .card-content { display: flex; flex-direction: column; gap: 11px; padding: 16px 17px 13px; }
+.card-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+.card-identity { min-width: 0; }
+.card-rating {
+  display: grid; justify-items: end; align-content: start; gap: 1px;
+  min-width: 88px; max-width: 110px; padding-inline-start: 11px;
+  border-inline-start: 1px solid var(--line); text-align: right; line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.card-rating-label, .card-rating-count, .card-rating-own { color: var(--muted); font-size: 12px; }
+.card-rating-score { display: flex; align-items: baseline; gap: 4px; color: var(--gold); font-size: 28px; font-weight: 750; line-height: 1.15; white-space: nowrap; }
+.card-rating-star { font-size: 19px; }
+.card-rating-own { margin-top: 4px; color: #a9a9a9; font-size: 13px; }
 .restaurant-title-row { display: flex; align-items: baseline; gap: .65rem; min-width: 0; }
 .restaurant-title-row :is(h2, h3) { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .card h3 { color: var(--ink); font: 650 clamp(1.21rem, 1.8vw, 1.56rem)/1.34 var(--serif); }
@@ -260,8 +272,6 @@ label > :is(input:not([type="checkbox"]), select, textarea) { display: block; ma
   color: var(--gold); font-size: .95rem; font-weight: 750; font-variant-numeric: tabular-nums;
 }
 .rating-star { font-size: .88em; }
-.card .personal-rating { margin-inline-start: auto; font-size: 1.025rem; }
-.card .rating-star { color: #d8b87a; font-size: .92em; }
 .tabelog-rating { color: var(--muted); font-size: .88rem; }
 .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; font-size: .89rem; margin: 0; }
 .facts dt { color: var(--muted); }
@@ -468,6 +478,9 @@ input[type="checkbox"] { accent-color: var(--gold); width: 1rem; height: 1rem; m
 }
 @media (max-width: 430px) {
   .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .card-header { gap: 9px; }
+  .card-rating { padding-inline-start: 8px; }
+  .card-rating-score { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }

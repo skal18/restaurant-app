@@ -261,15 +261,12 @@ function cardFor(restaurant) {
   card.append(cover);
 
   const content = element('div', undefined, 'card-content');
-  const header = element('header');
-  const titleRow = element('div', undefined, 'restaurant-title-row');
-  titleRow.append(element('h3', title));
-  restaurantReviews.addRating(titleRow, restaurant.id);
-  header.append(titleRow);
+  const header = element('header', undefined, 'card-header');
+  const identity = element('div', undefined, 'card-identity');
+  identity.append(element('h3', title));
   const location = restaurantLocation(restaurant);
-  if (location) header.append(element('p', location, 'card-meta'));
-  const average = restaurantReviews.averageLabel(restaurant.id);
-  if (userId && average) header.append(element('p', average, 'card-meta'));
+  if (location) identity.append(element('p', location, 'card-meta'));
+  header.append(identity, restaurantReviews.cardRating(restaurant.id));
   content.append(header);
   const tags = restaurantTags(restaurant);
   if (tags.childElementCount) content.append(tags);
